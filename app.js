@@ -1756,7 +1756,26 @@ function renderRespaldo() {
       </div></div>` : ''}
     ${S.local.persistente || nube ? '' : '<p class="form-error" style="margin-top:12px">Este navegador no permite guardar datos: lo que registres se perderá al cerrar la ventana.</p>'}
     <div class="panel-head" style="margin-top:22px"><h3>Usar como app</h3></div>
-    ${instalar}`;
+    ${instalar}
+    <div id="estadoSinInternet" style="margin-top:12px"></div>`;
+  revisarSinInternet();
+}
+
+// Dice si este equipo ya guardó la app para abrirla sin internet.
+async function revisarSinInternet() {
+  const el = $('#estadoSinInternet');
+  if (!el) return;
+  let lista = false;
+  try {
+    if ('caches' in window && navigator.serviceWorker && navigator.serviceWorker.controller) {
+      const [pag, js] = await Promise.all([caches.match('index.html', { ignoreSearch: true }), caches.match('app.js', { ignoreSearch: true })]);
+      lista = !!(pag && js);
+    }
+  } catch (e) {}
+  if (!el.isConnected) return;
+  el.innerHTML = lista
+    ? `<p class="ok-line">${ICON.check}Lista para abrirse sin internet en este equipo.</p>`
+    : `<p class="form-error" style="margin:0">Todavía no está lista para usarse sin internet. Déjala abierta con internet unos segundos y vuelve a abrirla.</p>`;
 }
 
 /* --- Editor de grupo --- */
@@ -2336,7 +2355,12 @@ async function iniciar() {
 
 // Funciona sin internet una vez abierta: el service worker guarda la app en el dispositivo.
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Pide al navegador que no borre la app ni los registros cuando le falte espacio.
+    pedirPersistencia();
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => revisarSinInternet());
 }
 
 iniciar();

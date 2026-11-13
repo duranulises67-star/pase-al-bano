@@ -1,6 +1,6 @@
 // Service worker de Pase al Baño: guarda la app en el dispositivo para que abra sin internet.
 // Al publicar una versión nueva, cambia el número de VERSION para que los dispositivos la descarguen.
-const VERSION = 'pase-al-bano-v3';
+const VERSION = 'pase-al-bano-v4';
 const EXTERNOS = 'pase-al-bano-externos';
 const ARCHIVOS = [
   './',
@@ -18,7 +18,8 @@ const ARCHIVOS = [
 const HOSTS_EXTERNOS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com', 'www.gstatic.com'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+  // cache:'reload' evita guardar una copia vieja que el navegador tuviera a la mano.
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -36,6 +37,20 @@ const conTiempo = (promesa, ms) => Promise.race([promesa, new Promise((_, mal) =
 // responde con su propia página, y esa no debe reemplazar a la app.
 const esPropia = res => res && res.ok && !res.redirected && res.type === 'basic';
 const deVersion = url => caches.open(VERSION).then(c => c.match(url));
+// Busca la página en cualquier copia guardada (también la de una versión anterior).
+const paginaGuardada = () => deVersion('./index.html')
+  .then(r => r || caches.match('./index.html', { ignoreSearch: true }))
+  .then(r => r || caches.match('./', { ignoreSearch: true }));
+// Si no hay copia y tampoco red, explica qué hacer en lugar del error del navegador.
+const sinCopia = () => new Response(`<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Pase al Baño</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#EDF1EE;color:#1C2B26;font:17px/1.5 system-ui,sans-serif;padding:24px;box-sizing:border-box}
+main{max-width:440px;background:#fff;border-radius:18px;padding:28px;box-shadow:0 6px 24px rgba(0,0,0,.08)}h1{margin:0 0 8px;font-size:22px;color:#1C4A3E}
+button{margin-top:16px;font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 20px;background:#1C4A3E;color:#fff}</style></head>
+<body><main><h1>Falta un paso para usarla sin internet</h1>
+<p>Este equipo todavía no tiene guardada la app. Conéctalo a internet, ábrela una vez y espera unos segundos. Desde ese momento abre sin conexión.</p>
+<p>Tus registros no se han perdido.</p>
+<button onclick="location.reload()">Reintentar</button></main></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -46,9 +61,17 @@ self.addEventListener('fetch', e => {
   // Las versiones nuevas llegan cuando cambia este archivo (VERSION).
   if (req.mode === 'navigate') {
     e.respondWith(
-      deVersion('./index.html')
-        .then(r => r || conTiempo(fetch(req), 8000))
-        .catch(() => deVersion('./'))
+      paginaGuardada()
+        .then(r => r || conTiempo(fetch(req), 8000).then(res => {
+          // Si la descarga funcionó, la guarda para la próxima vez sin internet.
+          if (esPropia(res) && (res.headers.get('content-type') || '').includes('html')) {
+            const copia = res.clone();
+            caches.open(VERSION).then(c => c.put('./index.html', copia));
+          }
+          return res;
+        }))
+        .catch(() => null)
+        .then(r => r || sinCopia())
     );
     return;
   }
@@ -71,7 +94,14 @@ self.addEventListener('fetch', e => {
 
   // Archivos propios: primero la copia guardada.
   if (url.origin === self.location.origin) {
-    e.respondWith(caches.match(req).then(r => r || conTiempo(fetch(req), 8000)));
+    e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || conTiempo(fetch(req), 8000).then(res => {
+      // Si la copia se había borrado, la vuelve a guardar.
+      if (esPropia(res) && ARCHIVOS.includes('.' + url.pathname.slice(self.registration.scope.length - url.origin.length - 1))) {
+        const copia = res.clone();
+        caches.open(VERSION).then(c => c.put(req, copia));
+      }
+      return res;
+    })).catch(() => Response.error()));
     return;
   }
 
