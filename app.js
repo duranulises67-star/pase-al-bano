@@ -496,7 +496,7 @@ async function notificar(titulo, cuerpo) {
   if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
   try {
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-    if (reg) reg.showNotification(titulo, { body: cuerpo, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: titulo });
+    if (reg) reg.showNotification(titulo, { body: cuerpo, icon: 'icons/v2-icon-192.png', badge: 'icons/v2-icon-192.png', tag: titulo });
     else new Notification(titulo, { body: cuerpo });
   } catch (e) {}
 }

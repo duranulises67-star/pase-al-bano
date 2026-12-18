@@ -1,6 +1,6 @@
 // Service worker de Pase al Baño: guarda la app en el dispositivo para que abra sin internet.
 // Al publicar una versión nueva, cambia el número de VERSION para que los dispositivos la descarguen.
-const VERSION = 'pase-al-bano-v6';
+const VERSION = 'pase-al-bano-v7';
 const EXTERNOS = 'pase-al-bano-externos';
 const ARCHIVOS = [
   './',
@@ -8,11 +8,11 @@ const ARCHIVOS = [
   './app.js',
   './nube.js',
   './manifest.webmanifest',
-  './icons/favicon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/v2-favicon.svg',
+  './icons/v2-icon-192.png',
+  './icons/v2-icon-512.png',
+  './icons/v2-icon-maskable-512.png',
+  './icons/v2-apple-touch-icon.png'
 ];
 // Bibliotecas de otros sitios que la app usa (tipografías, PDF y conexión con Firebase).
 const HOSTS_EXTERNOS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com', 'www.gstatic.com'];
