@@ -297,6 +297,9 @@ const maxDia = g => maxDiaDe(g);
 const AVISO_PREVIO = 30000;   // 30 s antes del límite la ficha se pone naranja
 const nivel = (ms, lim) => ms > lim ? 'crit' : ms > lim - Math.min(AVISO_PREVIO, lim / 2) ? 'warn' : 'out';
 
+// Logo de la app: una puerta con un cronómetro.
+const logoSvg = cls => `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#4F46E5"/><rect x="12" y="50" width="32" height="4" rx="2" fill="#C4C1F5"/><path d="M16 51V15a4 4 0 0 1 4-4h17a4 4 0 0 1 4 4v36z" fill="#FFFFFF"/><circle cx="21.5" cy="32" r="2.3" fill="#4F46E5"/><rect x="42.5" y="26.5" width="5" height="5" rx="1.5" fill="#FF6F61"/><circle cx="45" cy="42" r="11.5" fill="#FF6F61" stroke="#4F46E5" stroke-width="3"/><path d="M45 35.5v6.5l4.2 2.6" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 /* Emoji de cada alumno: lo elige el maestro; mientras no lo haga, se le asigna uno fijo. */
 const EMOJIS = {
   Animales: ['🦊','🐻','🐰','🐼','🐯','🦁','🐸','🐵','🐨','🐱','🐶','🦄','🐧','🐙','🦖','🐢','🦉','🐝','🦋','🐬','🦒','🐘','🦔','🐞'],
@@ -306,7 +309,7 @@ const EMOJIS = {
   Comida: ['🍕','🍓','🍉','🌮','🍩','🍎','🍌','🥑','🍪','🧁','🍇','🍒','🥕','🌽','🍿','🍦','🥨','🍋','🍍','🥥','🍑','🫐','🥝','🍫']
 };
 const EMOJI_BASE = EMOJIS.Animales.concat(EMOJIS.Naturaleza, EMOJIS.Cosas, EMOJIS.Deportes);
-const FONDOS = ['#D3E9E0', '#FDE7C8', '#DCE5F7', '#F6DCE4', '#E6E0F5'];
+const FONDOS = ['#E4E2FD', '#FFE7BF', '#D5F3EC', '#FFDFE0', '#DDEBFF'];
 function hashId(s) { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; }
 const emojiDe = a => (a && a.emoji) || EMOJI_BASE[hashId(a && a.id) % EMOJI_BASE.length];
 const fondoDe = a => FONDOS[hashId((a && a.id) + '|f') % FONDOS.length];
@@ -790,7 +793,7 @@ function renderAlerta() {
 
 /* ================= Vista: Lista ================= */
 function estadoVacio(tipo) {
-  const arte = `<svg class="empty-art" viewBox="0 0 44 44" aria-hidden="true"><rect class="logo-pass" x="4" y="10" width="36" height="24" rx="6"/><circle class="logo-hole" cx="12.5" cy="22" r="3.2" style="fill:var(--surface)"/><path class="logo-line" d="M20 17.5h13M20 22h9M20 26.5h11"/></svg>`;
+  const arte = logoSvg('empty-art');
   if (tipo === 'sin-grupos') return `<div class="empty">${arte}
     <h2>Crea tu primer grupo</h2>
     <p>Escribe el nombre del grupo y pega la lista de asistencia. Cada alumno aparecerá como una ficha: se toca cuando sale al sanitario y otra vez cuando regresa.</p>
@@ -1475,7 +1478,7 @@ async function generarPdf(gid, lunes) {
     const e = S.escuela, mapa = mapaAlumnos(), md = maxDia(g), t = pdfTxt;
     const doc = new jsPDF({ unit: 'mm', format: 'letter' });
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 14;
-    const VERDE = [28, 74, 62], TINTA = [20, 35, 30], GRIS = [95, 110, 104];
+    const VERDE = [63, 55, 201], TINTA = [22, 25, 54], GRIS = [90, 95, 133];
     const anio = parseFecha(fechas[4]).getFullYear(), rango = rangoTxt(fechas[0], fechas[4]);
     let y = M, x0 = M;
 
@@ -1509,8 +1512,8 @@ async function generarPdf(gid, lunes) {
     const bw = (W - 2 * M - 12) / 4;
     kp.forEach(([v, l], i) => {
       const bx = M + i * (bw + 4);
-      doc.setFillColor(237, 241, 238); doc.roundedRect(bx, y, bw, 16, 2, 2, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...(i === 3 && A.tot.conAlerta ? [195, 54, 46] : TINTA));
+      doc.setFillColor(238, 239, 250); doc.roundedRect(bx, y, bw, 16, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...(i === 3 && A.tot.conAlerta ? [214, 52, 69] : TINTA));
       doc.text(t(v), bx + 4, y + 7);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
       doc.text(t(l), bx + 4, y + 12.5);
@@ -1539,9 +1542,9 @@ async function generarPdf(gid, lunes) {
       startY: y, margin: { left: M, right: M, bottom: 18 },
       head: [['#', 'Alumno', ...fechas.map(f => t(DIAS_C[diaSem(f)])), 'Salidas', 'Total', 'Prom.', t('Máx.'), 'Alertas']],
       body: filas.map(r => [r.n ? num2(r.n) : '-', t(r.a.nombre + (r.a.baja ? ' (baja)' : '')), ...r.porDia.map((v, i) => (fechas[i] > S.hoy ? '' : String(v || '·'))), String(r.salidas), r.totalMs ? t(fMin(r.totalMs)) : '-', r.cerradas ? fMs(r.promMs) : '-', r.cerradas ? fMs(r.maxMs) : '-', t(r.alertas.filter(x => x.cuenta || (x.t === 'info' && r.salidas)).map(x => x.txt).join('; '))]),
-      styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.6, textColor: TINTA, lineColor: [215, 222, 218], lineWidth: 0.1, valign: 'middle' },
+      styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.6, textColor: TINTA, lineColor: [217, 220, 238], lineWidth: 0.1, valign: 'middle' },
       headStyles: { fillColor: VERDE, textColor: 255, fontStyle: 'bold', halign: 'center' },
-      alternateRowStyles: { fillColor: [247, 249, 248] },
+      alternateRowStyles: { fillColor: [246, 246, 253] },
       columnStyles: { 0: { halign: 'center', cellWidth: 8 }, 1: { cellWidth: 46 }, 2: { halign: 'center', cellWidth: 9 }, 3: { halign: 'center', cellWidth: 9 }, 4: { halign: 'center', cellWidth: 9 }, 5: { halign: 'center', cellWidth: 9 }, 6: { halign: 'center', cellWidth: 9 }, 7: { halign: 'center', cellWidth: 13 }, 8: { cellWidth: 17 }, 9: { halign: 'center', cellWidth: 12 }, 10: { halign: 'center', cellWidth: 12 }, 11: { cellWidth: 'auto', fontSize: 7 } },
       didParseCell: data => {
         if (data.section !== 'body' || data.column.index < 2 || data.column.index > 6) return;
@@ -1561,8 +1564,8 @@ async function generarPdf(gid, lunes) {
           startY: y + 1, margin: { left: M, right: M, bottom: 18 },
           head: [[t('Día'), 'Desde', 'Alumno', 'Coincidió con (vinculado)', 'Juntos']],
           body: coinc.vinculadas.map(c => [t(fCorto(c.p.fecha)), t(fHora(c.desde)), nom(c.p.alumnoId), nom(c.o.alumnoId), fMs(c.ov)]),
-          styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.6, textColor: TINTA, lineColor: [215, 222, 218], lineWidth: 0.1 },
-          headStyles: { fillColor: [195, 54, 46], textColor: 255, fontStyle: 'bold' }
+          styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.6, textColor: TINTA, lineColor: [217, 220, 238], lineWidth: 0.1 },
+          headStyles: { fillColor: [214, 52, 69], textColor: 255, fontStyle: 'bold' }
         });
         y = doc.lastAutoTable.finalY + 5;
       }
@@ -1573,7 +1576,7 @@ async function generarPdf(gid, lunes) {
           startY: y + 4, margin: { left: M, right: M, bottom: 18 },
           head: [['Alumno', 'Con', 'Veces', 'Tiempo juntos']],
           body: coinc.sugeridas.map(s => [nom(s.p), nom(s.o), String(s.veces), t(fMin(s.ms))]),
-          styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.6, textColor: TINTA, lineColor: [215, 222, 218], lineWidth: 0.1 },
+          styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.6, textColor: TINTA, lineColor: [217, 220, 238], lineWidth: 0.1 },
           headStyles: { fillColor: [239, 139, 61], textColor: 255, fontStyle: 'bold' }
         });
         y = doc.lastAutoTable.finalY + 6;
@@ -1762,7 +1765,7 @@ function renderEscuela() {
   el.innerHTML = `
     <div class="panel-head"><h3>Escuela</h3></div>
     <div class="logo-fila">
-      <div class="logo-prev">${e.logo ? `<img src="${e.logo}" alt="Logotipo de la escuela">` : `<svg viewBox="0 0 44 44" aria-hidden="true"><rect class="logo-pass" x="4" y="10" width="36" height="24" rx="6"/><circle class="logo-hole" cx="12.5" cy="22" r="3.2" style="fill:var(--surface)"/><path class="logo-line" d="M20 17.5h13M20 22h9M20 26.5h11"/></svg>`}</div>
+      <div class="logo-prev">${e.logo ? `<img src="${e.logo}" alt="Logotipo de la escuela">` : logoSvg('')}</div>
       <div>
         <p class="muted" style="margin:0 0 8px">El logotipo aparece en la barra y en el reporte impreso. Usa una imagen PNG o JPG.</p>
         ${ed ? `<div class="form-actions"><button class="btn" type="button" data-act="logo-cambiar">${ICON.camara}${e.logo ? 'Cambiar logotipo' : 'Subir logotipo'}</button>${e.logo ? '<button class="btn ghost" type="button" data-act="logo-quitar">Quitar</button>' : ''}</div>` : ''}
@@ -1949,6 +1952,17 @@ function renderRespaldo() {
         <button class="btn ghost" type="button" data-act="importar-cancelar">Cancelar</button>
       </div></div>` : ''}
     ${S.local.persistente || nube ? '' : '<p class="form-error" style="margin-top:12px">Este navegador no permite guardar datos: lo que registres se perderá al cerrar la ventana.</p>'}
+    <div class="panel-head" style="margin-top:22px"><h3>Pantalla y batería</h3></div>
+    <div class="ajuste-fila">
+      <label for="temaSel"><b>Apariencia</b><span class="muted">El tema oscuro gasta menos batería en muchas tablets y celulares.</span></label>
+      <div class="select" style="max-width:220px"><select id="temaSel">
+        <option value="auto"${(prefs.tema || 'auto') === 'auto' ? ' selected' : ''}>Como el equipo</option>
+        <option value="light"${prefs.tema === 'light' ? ' selected' : ''}>Claro</option>
+        <option value="dark"${prefs.tema === 'dark' ? ' selected' : ''}>Oscuro</option>
+      </select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+    </div>
+    <label class="ajuste-fila ajuste-check"><input type="checkbox" id="reposoChk"${prefs.reposo !== false ? ' checked' : ''}>
+      <span><b>Modo reposo</b><span class="muted">Tras ${MIN_REPOSO} minutos sin uso y sin nadie fuera, la pantalla se pone negra con la hora. Se despierta al tocarla.</span></span></label>
     <div class="panel-head" style="margin-top:22px"><h3>Usar como app</h3></div>
     ${instalar}
     <div id="estadoSinInternet" style="margin-top:12px"></div>`;
@@ -2220,9 +2234,54 @@ function alCambiarDia() {
 function renderTodo() { renderEncabezado(); renderBanner(); renderInsignia(); renderVista(); }
 
 /* ================= Reloj ================= */
-function tic() {
+/* --- Ahorro de batería ---
+   El reloj interno corre cada segundo sólo cuando hace falta (alguien fuera, una ventana abierta).
+   Si no, despierta cada 5 s; con la app en segundo plano se detiene. */
+const MIN_REPOSO = 5;
+let ticT = null, ticProximo = 0;
+function ocupado() { return !!(S.modal || $('[data-desde]') || !$('#toast').hidden); }
+function programarTic(max) {
+  if (document.visibilityState === 'hidden') { clearTimeout(ticT); ticT = null; return; }
   const ahora = Date.now();
-  $('#reloj').textContent = new Date(ahora).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+  let espera = ocupado() ? 1000 - ahora % 1000 + 15 : Math.min(5000, 60000 - ahora % 60000 + 15);
+  if (max != null) espera = Math.min(espera, max);
+  if (ticT && ticProximo <= ahora + espera) return;
+  clearTimeout(ticT);
+  ticProximo = ahora + espera;
+  ticT = setTimeout(() => { ticT = null; tic(); }, espera);
+}
+function aplicarTema() {
+  const t = prefs.tema, raiz = document.documentElement;
+  if (t === 'light' || t === 'dark') raiz.dataset.theme = t;
+  else raiz.removeAttribute('data-theme');
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.content = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches) ? '#16143A' : '#1E1B4B';
+}
+function ponerTexto(el, v) { if (el && el.textContent !== v) el.textContent = v; }
+function revisarReposo(ahora) {
+  const r = $('#reposo');
+  if (!r) return;
+  const nadieFuera = !abiertasHoy().length;
+  // Sin nadie fuera, la pantalla puede apagarse sola como de costumbre.
+  if (nadieFuera && candadoPantalla) { candadoPantalla.release().catch(() => {}); candadoPantalla = null; }
+  if (!r.hidden) {
+    if (!nadieFuera || S.modal) { r.hidden = true; return; }
+    ponerTexto($('#reposoHora'), new Date(ahora).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }));
+    return;
+  }
+  if (prefs.reposo !== false && nadieFuera && !S.modal && !S.borrador && ahora - S.ultimoToque > MIN_REPOSO * 60000) {
+    ponerTexto($('#reposoHora'), new Date(ahora).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }));
+    r.hidden = false;
+  }
+}
+function despertar() { const r = $('#reposo'); if (r && !r.hidden) { r.hidden = true; S.ultimoToque = Date.now(); } }
+
+function tic() {
+  try { ticCuerpo(); } finally { programarTic(); }
+}
+function ticCuerpo() {
+  const ahora = Date.now();
+  ponerTexto($('#reloj'), new Date(ahora).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }));
   if (hoyStr() !== S.hoy) {
     const antes = S.hoy;
     S.hoy = hoyStr();
@@ -2231,7 +2290,7 @@ function tic() {
     suscribirDia(); renderTodo();
     return;
   }
-  $$('[data-desde]').forEach(el => { el.textContent = fReloj(ahora - Number(el.dataset.desde)); });
+  $$('[data-desde]').forEach(el => ponerTexto(el, fReloj(ahora - Number(el.dataset.desde))));
   // La ventana de salida se cierra sola si nadie la usa en 30 segundos.
   if (S.modal && S.modal.tipo === 'salir' && !S.modal.autorizar && ahora - S.modal.t > 30000) cerrarModal();
   revisarTiempos(ahora);
@@ -2244,12 +2303,14 @@ function tic() {
   if (S.pinActivo && !S.bloqueado && !S.modal && !S.borrador && ahora - S.ultimoToque > BLOQUEO_AUTO) bloquear(true);
   const minuto = Math.floor(ahora / 60000);
   if (minuto !== ultimoMinuto) { ultimoMinuto = minuto; revisarReportes(); }
+  revisarReposo(ahora);
 }
 let ultimoMinuto = Math.floor(Date.now() / 60000);
 
 /* ================= Eventos ================= */
 function enlazar() {
-  document.addEventListener('pointerdown', () => { S.ultimoToque = Date.now(); prepararAudio(); }, true);
+  document.addEventListener('pointerdown', () => { S.ultimoToque = Date.now(); prepararAudio(); setTimeout(() => programarTic(1000), 0); }, true);
+  $('#reposo').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); despertar(); });
   document.addEventListener('keydown', e => {
     S.ultimoToque = Date.now();
     if (e.key === 'Enter' && e.target && e.target.id === 'pinValor') { e.preventDefault(); comprobarPin(); }
@@ -2453,6 +2514,8 @@ function enlazar() {
     if (t.id === 'grupoSel') { cambiarGrupo(t.value); return; }
     if (t.id === 'archivoRespaldo') { const f = t.files && t.files[0]; t.value = ''; leerRespaldo(f); return; }
     if (t.id === 'archivoImagen') { const f = t.files && t.files[0]; t.value = ''; recibirImagen(f); return; }
+    if (t.id === 'temaSel') { prefs.tema = t.value; guardarPrefs(); aplicarTema(); return; }
+    if (t.id === 'reposoChk') { prefs.reposo = t.checked; guardarPrefs(); return; }
     if (t.id === 'ordenSem') { S.orden = t.value; prefs.orden = t.value; guardarPrefs(); renderSemana(); return; }
     if (t.dataset && t.dataset.esc) { campoEscuela(t); return; }
     if (t.dataset && (t.dataset.vinc === 'a' || t.dataset.vinc === 'b')) { S.vincForm[t.dataset.vinc] = t.value; return; }
@@ -2479,7 +2542,8 @@ function enlazar() {
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); avisoInstalar = e; renderRespaldo(); });
   window.addEventListener('appinstalled', () => { avisoInstalar = null; aviso('Pase al Baño quedó instalada.'); renderRespaldo(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') { programarTic(); return; }
+    S.ultimoToque = Date.now(); tic();
     if (abiertasHoy().length) mantenerPantalla();
     revisarReportesPronto();
   });
@@ -2559,7 +2623,8 @@ async function iniciar() {
   cargarAlertadas();
   irA(vistaDeHash(), true);
   renderTodo();
-  tic(); setInterval(tic, 1000);
+  aplicarTema();
+  tic();
 
   S.local = await almacenDispositivo();
   const aj = S.local.ajustes();

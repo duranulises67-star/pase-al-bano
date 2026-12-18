@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pase al Baño</title>
 <meta name="description" content="Registro de salidas al sanitario por alumno, con cronómetro, bitácora diaria y análisis semanal de lunes a viernes.">
-<meta name="theme-color" content="#1C4A3E">
+<meta name="theme-color" content="#1E1B4B">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
@@ -21,36 +21,38 @@
 <style>
 /* Layout: la lista de asistencia es una cuadrícula de fichas táctiles; la ficha de quien sale se vuelve un pase amarillo con cronómetro. Pestañas arriba en tablet, barra inferior en celular. */
 :root{
-  --bg:#EDF1EE;
+  /* Paleta: índigo profundo, coral y amarillo de pase */
+  --bg:#F3F4FB;
   --surface:#FFFFFF;
-  --surface-2:#E2E8E4;
-  --ink:#14231E;
-  --ink-2:#485852;
-  --muted:#5F6E68;
-  --line:#D0D9D3;
-  --line-strong:#AEBBB4;
-  --accent:#1D6A55;
+  --surface-2:#E9EAF6;
+  --ink:#161936;
+  --ink-2:#464B70;
+  --muted:#5A5F85;
+  --line:#D9DCEE;
+  --line-strong:#B2B7D5;
+  --accent:#4F46E5;
   --accent-ink:#FFFFFF;
-  --accent-soft:#D3E9E0;
-  --pass:#F6C437;
-  --pass-ink:#2A2100;
-  --warn:#EF8B3D;
+  --accent-soft:#E4E2FD;
+  --coral:#FF6F61;
+  --pass:#FFC83D;
+  --pass-ink:#2B1E00;
+  --warn:#FF8A3D;
   --warn-ink:#2A1200;
-  --crit:#C3362E;
+  --crit:#D63445;
   --crit-ink:#FFFFFF;
-  --h1:#D3E9E0; --h1-ink:#14231E;
-  --h2:#93CBB5; --h2-ink:#14231E;
-  --h3:#3E9879; --h3-ink:#FFFFFF;
-  --h4:#1D6A55; --h4-ink:#FFFFFF;
-  --shadow:0 1px 0 rgba(20,35,30,.05),0 8px 20px -14px rgba(20,35,30,.35);
-  --board:#1C4A3E;
-  --board-ink:#F2F6F1;
-  --board-ink-2:#B7D1C6;
-  --board-line:rgba(255,255,255,.07);
+  --h1:#E4E2FD; --h1-ink:#161936;
+  --h2:#B5B1F8; --h2-ink:#161936;
+  --h3:#6A61EC; --h3-ink:#FFFFFF;
+  --h4:#3F37C9; --h4-ink:#FFFFFF;
+  --shadow:0 1px 0 rgba(22,25,54,.05),0 8px 20px -14px rgba(22,25,54,.4);
+  --board:#1E1B4B;
+  --board-ink:#F4F3FF;
+  --board-ink-2:#C4C1F5;
+  --board-line:rgba(255,255,255,.06);
   --board-field:rgba(255,255,255,.1);
   --board-edge:rgba(255,255,255,.24);
-  --tray:#9A7650;
-  --grid:rgba(29,106,85,.06);
+  --tray:#FF6F61;
+  --grid:rgba(79,70,229,.05);
   --font-display:"Bricolage Grotesque","Atkinson Hyperlegible Next",system-ui,sans-serif;
   --font-body:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-mono:"Atkinson Hyperlegible Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -59,22 +61,22 @@
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#0D1412; --surface:#151F1B; --surface-2:#1D2924; --ink:#E5EEEA; --ink-2:#AAB8B2; --muted:#8C9B95;
-    --line:#26332E; --line-strong:#3A4A44; --accent:#56B898; --accent-ink:#04120D; --accent-soft:#183A2F;
-    --pass:#F2C13C; --pass-ink:#2A2100; --warn:#F0924A; --warn-ink:#2A1200; --crit:#D9483F; --crit-ink:#FFFFFF;
-    --h1:#173A2F; --h1-ink:#E5EEEA; --h2:#1F5E4A; --h2-ink:#E5EEEA; --h3:#2E8A6B; --h3-ink:#FFFFFF; --h4:#56B898; --h4-ink:#04120D;
+    --bg:#0E0F1F; --surface:#171930; --surface-2:#21243F; --ink:#ECEDFB; --ink-2:#AEB2D3; --muted:#9095BA; --coral:#FF7E71;
+    --line:#2A2D4A; --line-strong:#3F4368; --accent:#8B85FF; --accent-ink:#0E0B2E; --accent-soft:#29266A;
+    --pass:#FFC83D; --pass-ink:#2B1E00; --warn:#FF9550; --warn-ink:#2A1200; --crit:#D63445; --crit-ink:#FFFFFF;
+    --h1:#262463; --h1-ink:#ECEDFB; --h2:#3B369F; --h2-ink:#FFFFFF; --h3:#5F57E6; --h3-ink:#FFFFFF; --h4:#8B85FF; --h4-ink:#0E0B2E;
     --shadow:0 1px 0 rgba(0,0,0,.3),0 10px 24px -16px rgba(0,0,0,.8);
-  --board:#132F28; --board-ink:#E5EEEA; --board-ink-2:#97B3A8; --board-line:rgba(255,255,255,.05); --board-field:rgba(255,255,255,.07); --tray:#5B4631; --grid:rgba(255,255,255,.025);
+  --board:#16143A; --board-ink:#ECEDFB; --board-ink-2:#A9A6E6; --board-line:rgba(255,255,255,.05); --board-field:rgba(255,255,255,.07); --tray:#C9574B; --grid:rgba(255,255,255,.025);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0D1412; --surface:#151F1B; --surface-2:#1D2924; --ink:#E5EEEA; --ink-2:#AAB8B2; --muted:#8C9B95;
-  --line:#26332E; --line-strong:#3A4A44; --accent:#56B898; --accent-ink:#04120D; --accent-soft:#183A2F;
-  --pass:#F2C13C; --pass-ink:#2A2100; --warn:#F0924A; --warn-ink:#2A1200; --crit:#D9483F; --crit-ink:#FFFFFF;
-  --h1:#173A2F; --h1-ink:#E5EEEA; --h2:#1F5E4A; --h2-ink:#E5EEEA; --h3:#2E8A6B; --h3-ink:#FFFFFF; --h4:#56B898; --h4-ink:#04120D;
+  --bg:#0E0F1F; --surface:#171930; --surface-2:#21243F; --ink:#ECEDFB; --ink-2:#AEB2D3; --muted:#9095BA; --coral:#FF7E71;
+  --line:#2A2D4A; --line-strong:#3F4368; --accent:#8B85FF; --accent-ink:#0E0B2E; --accent-soft:#29266A;
+  --pass:#FFC83D; --pass-ink:#2B1E00; --warn:#FF9550; --warn-ink:#2A1200; --crit:#D63445; --crit-ink:#FFFFFF;
+  --h1:#262463; --h1-ink:#ECEDFB; --h2:#3B369F; --h2-ink:#FFFFFF; --h3:#5F57E6; --h3-ink:#FFFFFF; --h4:#8B85FF; --h4-ink:#0E0B2E;
   --shadow:0 1px 0 rgba(0,0,0,.3),0 10px 24px -16px rgba(0,0,0,.8);
-  --board:#132F28; --board-ink:#E5EEEA; --board-ink-2:#97B3A8; --board-line:rgba(255,255,255,.05); --board-field:rgba(255,255,255,.07); --tray:#5B4631; --grid:rgba(255,255,255,.025);
+  --board:#16143A; --board-ink:#ECEDFB; --board-ink-2:#A9A6E6; --board-line:rgba(255,255,255,.05); --board-field:rgba(255,255,255,.07); --tray:#C9574B; --grid:rgba(255,255,255,.025);
   color-scheme:dark;
 }
 
@@ -99,7 +101,7 @@ h1,h2,h3{text-wrap:balance}
   background-color:var(--board);background-image:linear-gradient(var(--board-line) 1px,transparent 1px),linear-gradient(90deg,var(--board-line) 1px,transparent 1px);background-size:26px 26px;
   color:var(--board-ink);border-radius:22px;padding:18px 18px 26px;box-shadow:inset 0 -8px 0 var(--tray),var(--shadow)}
 .brand{grid-area:brand;display:flex;align-items:center;gap:12px;min-width:0}
-.brand svg{flex:none;width:50px;height:50px;transform:rotate(-7deg)}
+.brand svg{flex:none;width:54px;height:54px;border-radius:15px;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
 .brand h1{font-family:var(--font-display);font-weight:800;font-size:clamp(1.55rem,4.4vw,2.3rem);letter-spacing:-.02em;margin:0;line-height:1}
 .brand p{margin:5px 0 0;color:var(--board-ink-2);font-size:.9rem}
 .logo-pass{fill:var(--pass);stroke:var(--pass-ink);stroke-width:2}
@@ -224,8 +226,7 @@ main{margin-top:20px}
 .tile.is-crit{background:var(--crit);color:var(--crit-ink)}
 .tile[aria-disabled="true"]{cursor:default}
 .tile[aria-disabled="true"]:active{transform:none}
-.pulse{width:9px;height:9px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite;flex:none}
-@keyframes pulse{50%{opacity:.25}}
+.pulse{width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 30%,transparent);flex:none}
 
 .empty{background:var(--surface);border:1px dashed var(--line-strong);border-radius:22px;padding:28px 24px;display:grid;gap:12px;justify-items:start;max-width:640px;box-shadow:var(--shadow)}
 .empty-art{width:120px;height:auto;transform:rotate(-6deg);margin-bottom:4px}
@@ -425,6 +426,15 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
 /* ---------- Respaldo y app ---------- */
 .stack{display:grid;gap:16px;align-content:start;min-width:0}
 .panel p.muted{margin:0 0 12px;line-height:1.5}
+/* ---------- Ajustes: pantalla y batería ---------- */
+.ajuste-fila{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.ajuste-fila label,.ajuste-fila>span{display:grid;gap:2px;flex:1;min-width:220px}
+.ajuste-check{justify-content:flex-start;cursor:pointer}
+.ajuste-check input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+/* ---------- Modo reposo: pantalla negra, casi sin dibujo ---------- */
+.reposo{position:fixed;inset:0;z-index:90;background:#000;color:#6E6A9E;display:grid;place-items:center;align-content:center;gap:10px;text-align:center;cursor:pointer;user-select:none}
+.reposo b{font-family:var(--font-mono);font-size:clamp(2.6rem,9vw,5rem);font-weight:700;color:#8F8AC8;line-height:1}
+.reposo span{font-size:1rem}
 .ok-line{display:flex;align-items:center;gap:10px;margin:0;font-weight:700}
 .ok-line svg{width:30px;height:30px;padding:6px;border-radius:50%;background:var(--accent-soft);stroke:var(--accent);fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .import-box{margin-top:14px;border:1px solid var(--line-strong);border-radius:14px;padding:14px;display:grid;gap:8px;background:var(--surface-2)}
@@ -483,7 +493,7 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
 .tile.is-agotado .tile-go{background:var(--surface)}
 .chip-av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:17px;line-height:1;flex:none;object-fit:cover;margin-left:-6px}
 .al-tiempo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--crit);color:var(--crit-ink);border-radius:18px;padding:12px 16px;box-shadow:0 12px 26px -16px rgba(0,0,0,.6)}
-.al-t-ic{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;animation:latido 1.2s ease-in-out infinite}
+.al-t-ic{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;animation:latido 1.2s ease-in-out 3}
 .al-t-ic svg{width:24px;height:24px;stroke:var(--crit);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .al-t-txt{display:flex;flex-direction:column;gap:2px;flex:1 1 260px;min-width:0}
 .al-t-txt b{font-family:var(--font-display);font-size:1.15rem;line-height:1.2}
@@ -615,7 +625,7 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
 /* ---------- Impresión del reporte (hoja carta) ---------- */
 @media print{
   @page{size:letter;margin:12mm 12mm 14mm}
-  :root:root{--bg:#fff;--surface:#fff;--surface-2:#EEF2EF;--ink:#14231E;--ink-2:#3D4C46;--muted:#5F6E68;--line:#D0D9D3;--line-strong:#AEBBB4;--accent:#1D6A55;--accent-ink:#fff;--accent-soft:#D3E9E0;--pass:#F6C437;--pass-ink:#2A2100;--warn:#EF8B3D;--warn-ink:#2A1200;--crit:#C3362E;--crit-ink:#fff;--h1:#D3E9E0;--h1-ink:#14231E;--h2:#93CBB5;--h2-ink:#14231E;--h3:#3E9879;--h3-ink:#fff;--h4:#1D6A55;--h4-ink:#fff;--shadow:none;color-scheme:light}
+  :root:root{--bg:#fff;--surface:#fff;--surface-2:#EEEFF9;--ink:#161936;--ink-2:#3E4368;--muted:#5A5F85;--line:#D9DCEE;--line-strong:#B2B7D5;--accent:#4F46E5;--accent-ink:#fff;--accent-soft:#E4E2FD;--pass:#FFC83D;--pass-ink:#2B1E00;--warn:#FF8A3D;--warn-ink:#2A1200;--crit:#D63445;--crit-ink:#fff;--h1:#E4E2FD;--h1-ink:#161936;--h2:#B5B1F8;--h2-ink:#161936;--h3:#6A61EC;--h3-ink:#fff;--h4:#3F37C9;--h4-ink:#fff;--shadow:none;color-scheme:light}
   html,body{background:#fff!important;background-image:none!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{font-size:10pt}
@@ -623,13 +633,13 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
   main{margin:0}
   .hero,.tabs,.banner,.toast,.modal-fondo,#view-lista,#view-hoy,#view-grupos,#view-semana .view-head,.no-print,#copiaFallback,.c-name > svg,.legend{display:none!important}
   #view-semana{display:grid!important;gap:10px}
-  .print-head{display:flex!important;align-items:flex-start;gap:14px;border-bottom:2px solid #1D6A55;padding-bottom:10px}
+  .print-head{display:flex!important;align-items:flex-start;gap:14px;border-bottom:2px solid #3F37C9;padding-bottom:10px}
   .print-head img{max-width:90px;max-height:70px;object-fit:contain}
   .print-head .ph-txt{flex:1;display:grid;gap:2px}
   .print-head p{margin:0}
   .ph-esc{font-family:var(--font-display);font-weight:800;font-size:15pt}
   .ph-datos,.ph-fecha{font-size:8.5pt;color:#5F6E68}
-  .print-head h2{margin:4px 0 0;font-family:var(--font-display);font-size:12.5pt;color:#1D6A55}
+  .print-head h2{margin:4px 0 0;font-family:var(--font-display);font-size:12.5pt;color:#3F37C9}
   .ph-grupo{font-size:10pt}
   .summary{font-size:10.5pt}
   .panel,.kpi{box-shadow:none!important;break-inside:avoid;padding:10px 12px}
@@ -663,10 +673,14 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
   <header class="hero">
     <div class="brand">
       <span class="logo-escuela" id="logoEscuela" hidden></span>
-      <svg id="logoApp" viewBox="0 0 44 44" aria-hidden="true">
-        <rect class="logo-pass" x="4" y="10" width="36" height="24" rx="6"/>
-        <circle class="logo-hole" cx="12.5" cy="22" r="3.2"/>
-        <path class="logo-line" d="M20 17.5h13M20 22h9M20 26.5h11"/>
+      <svg id="logoApp" class="logo-app" viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="15" fill="#4F46E5"/>
+        <rect x="12" y="50" width="32" height="4" rx="2" fill="#C4C1F5"/>
+        <path d="M16 51V15a4 4 0 0 1 4-4h17a4 4 0 0 1 4 4v36z" fill="#FFFFFF"/>
+        <circle cx="21.5" cy="32" r="2.3" fill="#4F46E5"/>
+        <rect x="42.5" y="26.5" width="5" height="5" rx="1.5" fill="#FF6F61"/>
+        <circle cx="45" cy="42" r="11.5" fill="#FF6F61" stroke="#4F46E5" stroke-width="3"/>
+        <path d="M45 35.5v6.5l4.2 2.6" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <div>
         <h1>Pase al Baño</h1>
@@ -794,6 +808,7 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
     </section>
   </main>
 
+<div class="reposo" id="reposo" hidden role="button" aria-label="Toca para continuar"><b id="reposoHora">--:--</b><span>Toca la pantalla para continuar</span></div>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
