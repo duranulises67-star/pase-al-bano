@@ -32,6 +32,7 @@ const fLargo = s => { const d = parseFecha(s); return `${DIAS[d.getDay()]} ${d.g
 const fCorto = s => { const d = parseFecha(s); return `${DIAS_C[d.getDay()]} ${d.getDate()}`; };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const fHora = ms => new Date(ms).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+const hhmm = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const fReloj = ms => { const t = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`; };
 const fMs = ms => { const t = Math.round(ms / 1000); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`; };
 const fDur = ms => { const t = Math.round(ms / 1000); if (t < 60) return `${t} s`; const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; if (h) return `${h} h ${pad(m)} min`; return s ? `${m} min ${s} s` : `${m} min`; };
@@ -268,7 +269,8 @@ const S = {
   escuela: escuelaBase(), escBorrador: null, fotos: {}, vinculos: [], activosEsc: [],
   hoy: hoyStr(), dia: null, diaListo: false, diaClave: '', cancelarDia: null, cancelar: [],
   vista: 'lista', filtro: 'todos', q: '',
-  ver: hoyStr(), verDoc: null, verClave: '', verCargando: false, verToken: 0, borrarSalida: null,
+  ver: hoyStr(), verDoc: null, verClave: '', verCargando: false, verToken: 0, borrarSalida: null, editarSalida: null, errorEdicion: '',
+  sonados: {}, silencio: 0,
   lunes: lunesDe(hoyStr()), sem: null, semToken: 0, semPromesa: null, orden: prefs.orden || 'lista', abierto: null,
   borrador: null, confirmarBorrarGrupo: false, errorForm: '',
   ocupado: new Set(),
@@ -279,9 +281,40 @@ const S = {
 
 const grupo = () => (S.grupos || []).find(g => g.id === S.gid) || null;
 const activos = g => (g && Array.isArray(g.alumnos) ? g.alumnos : []).filter(a => a && !a.baja);
-const limiteMs = g => clamp(g && g.limiteMin, 1, 60, 5) * 60000;
-const maxDia = g => clamp(g && g.maxDia, 1, 10, 2);
-const nivel = (ms, lim) => ms > 2 * lim ? 'crit' : ms > lim ? 'warn' : 'out';
+// Reglas: 3 minutos por salida y 3 salidas al día. Los grupos guardados antes de estas reglas
+// (sin «reglas: 2») que conservaban los valores de antes (5 min y 2 salidas) pasan solos a 3 y 3.
+const reglasNuevas = g => !!(g && g.reglas >= 2);
+function limiteMinDe(g) {
+  if (!g || (!reglasNuevas(g) && (g.limiteMin == null || Number(g.limiteMin) === 5))) return 3;
+  return clamp(g.limiteMin, 1, 60, 3);
+}
+function maxDiaDe(g) {
+  if (!g || (!reglasNuevas(g) && (g.maxDia == null || Number(g.maxDia) === 2))) return 3;
+  return clamp(g.maxDia, 1, 10, 3);
+}
+const limiteMs = g => limiteMinDe(g) * 60000;
+const maxDia = g => maxDiaDe(g);
+const AVISO_PREVIO = 30000;   // 30 s antes del límite la ficha se pone naranja
+const nivel = (ms, lim) => ms > lim ? 'crit' : ms > lim - Math.min(AVISO_PREVIO, lim / 2) ? 'warn' : 'out';
+
+/* Emoji de cada alumno: lo elige el maestro; mientras no lo haga, se le asigna uno fijo. */
+const EMOJIS = {
+  Animales: ['🦊','🐻','🐰','🐼','🐯','🦁','🐸','🐵','🐨','🐱','🐶','🦄','🐧','🐙','🦖','🐢','🦉','🐝','🦋','🐬','🦒','🐘','🦔','🐞'],
+  Deportes: ['⚽','🏀','⚾','🏈','🎾','🏐','🏓','🥊','🛹','🚴','🏊','⛸️','🥋','🎯','🏆','🥇','🤸','🏄','⛹️','🏋️','🧗','🛼','🏸','🥏'],
+  Naturaleza: ['🌻','🌈','🌙','⭐','🌵','🍀','🌊','🔥','❄️','🌸','🍄','🌴','☀️','⚡','🌺','🌿','🌋','🪐','🌍','☁️','🌷','🍁','🌼','🌳'],
+  Cosas: ['🚀','🎸','🎨','📚','🎮','🎧','🔭','🧩','🎹','✏️','📷','🎲','🛸','🚲','⏰','💡','🎈','🪁','🧪','🎺','🥁','🖍️','🔬','🗺️'],
+  Comida: ['🍕','🍓','🍉','🌮','🍩','🍎','🍌','🥑','🍪','🧁','🍇','🍒','🥕','🌽','🍿','🍦','🥨','🍋','🍍','🥥','🍑','🫐','🥝','🍫']
+};
+const EMOJI_BASE = EMOJIS.Animales.concat(EMOJIS.Naturaleza, EMOJIS.Cosas, EMOJIS.Deportes);
+const FONDOS = ['#D3E9E0', '#FDE7C8', '#DCE5F7', '#F6DCE4', '#E6E0F5'];
+function hashId(s) { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; }
+const emojiDe = a => (a && a.emoji) || EMOJI_BASE[hashId(a && a.id) % EMOJI_BASE.length];
+const fondoDe = a => FONDOS[hashId((a && a.id) + '|f') % FONDOS.length];
+// Avatar: la foto si el maestro subió una; si no, el emoji del alumno.
+function avatarHtml(a, cls) {
+  const f = fotoDe(a.id);
+  return f ? `<img class="${cls} av-foto" src="${f}" alt="">` : `<span class="${cls}" style="background:${fondoDe(a)}" aria-hidden="true">${emojiDe(a)}</span>`;
+}
 const enNube = () => !!(S.store && S.store.tipo === 'nube');
 const esDirector = () => !!(S.nube && S.nube.miembro && S.nube.miembro.rol === 'director');
 
@@ -290,10 +323,16 @@ function salidasDe(doc, fecha) {
   return Object.keys(o).map(id => {
     const x = o[id];
     if (!x || typeof x !== 'object' || !x.alumnoId || typeof x.inicio !== 'number') return null;
-    return { id, fecha, alumnoId: x.alumnoId, inicio: x.inicio, fin: typeof x.fin === 'number' ? x.fin : null };
+    return { id, fecha, alumnoId: x.alumnoId, inicio: x.inicio, fin: typeof x.fin === 'number' ? x.fin : null, extra: !!x.extra, motivo: typeof x.motivo === 'string' ? x.motivo : '', corregido: !!x.corregido };
   }).filter(Boolean).sort((a, b) => a.inicio - b.inicio);
 }
 const abiertasHoy = () => salidasDe(S.dia, S.hoy).filter(x => !x.fin);
+// Salidas de hoy de un alumno. Las extras que autoriza el maestro no gastan de las 3 del día.
+function salidasHoyDe(aid) {
+  const lista = salidasDe(S.dia, S.hoy).filter(x => x.alumnoId === aid);
+  return { lista, normales: lista.filter(x => !x.extra), extras: lista.filter(x => x.extra).length };
+}
+const quedanHoy = (g, a) => (a.permiso ? Infinity : Math.max(0, maxDia(g) - salidasHoyDe(a.id).normales.length));
 
 function mapaAlumnos() {
   const m = new Map();
@@ -342,17 +381,62 @@ function alternar(aid) {
   const ahora = Date.now();
   const abiertas = abiertasHoy().filter(x => x.alumnoId === aid);
   if (abiertas.length) {
-    abiertas.forEach(x => { escribir(x.fecha, x.id, { fin: ahora }, g.id); marcarActivo(x.id, null); });
+    abiertas.forEach(x => { escribir(x.fecha, x.id, { fin: ahora }, g.id); marcarActivo(x.id, null); delete S.sonados[x.id]; });
     const dur = ahora - abiertas[abiertas.length - 1].inicio;
     aviso(`${nombre} regresó · ${fDur(dur)} fuera`, { deshacer: () => abiertas.forEach(x => { escribir(x.fecha, x.id, { fin: null }, g.id); marcarActivo(x.id, { alumnoId: x.alumnoId, grupoId: g.id, inicio: x.inicio }); }) });
+    try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
   } else {
-    const sid = rid('s');
-    escribir(S.hoy, sid, { alumnoId: aid, inicio: ahora, fin: null }, g.id);
-    marcarActivo(sid, { alumnoId: aid, grupoId: g.id, inicio: ahora });
-    aviso(`${nombre} salió a las ${fHora(ahora)}`, { deshacer: () => { escribir(S.hoy, sid, null, g.id); marcarActivo(sid, null); } });
-    mantenerPantalla();
+    // Antes de salir, su emoji se agranda y le muestra cuántas salidas le quedan hoy.
+    S.modal = { tipo: 'salir', aid, t: ahora };
+    renderModal();
   }
+}
+
+function iniciarSalida(aid, extra) {
+  const g = grupo();
+  const a = g && activos(g).find(x => x.id === aid);
+  if (!a) { cerrarModal(); return; }
+  if (abiertasHoy().some(x => x.alumnoId === aid)) { cerrarModal(); return; }
+  if (!extra && quedanHoy(g, a) <= 0) { S.modal = { tipo: 'salir', aid, t: Date.now() }; renderModal(); return; }
+  const ahora = Date.now(), sid = rid('s');
+  const datos = { alumnoId: aid, inicio: ahora, fin: null };
+  if (extra) { datos.extra = true; if (extra.motivo) datos.motivo = extra.motivo; }
+  escribir(S.hoy, sid, datos, g.id);
+  marcarActivo(sid, { alumnoId: aid, grupoId: g.id, inicio: ahora });
+  cerrarModal();
+  aviso(`${nombreCorto(a.nombre)} salió a las ${fHora(ahora)}${extra ? ' (salida extra)' : ''}`, { deshacer: () => { escribir(S.hoy, sid, null, g.id); marcarActivo(sid, null); } });
+  mantenerPantalla();
   try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
+}
+
+// Salida extra: con PIN, el maestro lo escribe sin desbloquear la app; sin PIN, se autoriza directo.
+function pedirAutorizacion(aid) {
+  const abrir = () => { S.modal = { tipo: 'salir', aid, autorizar: true, t: Date.now() }; renderModal(); setTimeout(() => { const i = $('#motivoExtra'); if (i) i.focus(); }, 30); };
+  if (S.pinActivo) { S.modal = { tipo: 'pin', error: '', recuperar: false, despues: abrir, soloAutorizar: true, intentos: 0, espera: 0 }; renderModal(); }
+  else abrir();
+}
+
+/* --- Aviso de tiempo: naranja 30 s antes, rojo con sonido al pasar el límite --- */
+function revisarTiempos(ahora) {
+  const g = grupo();
+  if (!g || !S.diaListo) return;
+  const lim = limiteMs(g);
+  const nombres = [];
+  abiertasHoy().forEach(x => {
+    const ms = ahora - x.inicio, nv = nivel(ms, lim), prev = S.sonados[x.id];
+    if (nv === 'warn' && !prev) { S.sonados[x.id] = { nv, t: ahora }; if (ahora >= S.silencio) sonar(false); return; }
+    if (nv !== 'crit') return;
+    // Repite cada 30 s; si lleva más de 10 min de más (regreso olvidado), cada 2 min.
+    const cada = ms - lim > 10 * 60000 ? 120000 : 30000;
+    if (prev && prev.nv === 'crit' && ahora - prev.t < cada) return;
+    const primera = !prev || prev.nv !== 'crit';
+    S.sonados[x.id] = { nv, t: ahora };
+    if (ahora < S.silencio) return;
+    sonar(true);
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+    if (primera) { const a = (g.alumnos || []).find(y => y.id === x.alumnoId); if (a) nombres.push(a.nombre); }
+  });
+  if (nombres.length) notificar(`Más de ${limiteMinDe(g)} minutos fuera`, nombres.join(', '));
 }
 
 function nombreCorto(n) {
@@ -533,8 +617,12 @@ async function comprobarPin() {
       return;
     }
   } else if (await hashTexto(valor) === aj.pin) {
-    S.bloqueado = false; S.ultimoToque = Date.now();
-    try { await S.local.guardarAjustes({ bloqueado: false }); } catch (e) {}
+    S.ultimoToque = Date.now();
+    // Para autorizar una salida extra basta el PIN: la app sigue bloqueada para los alumnos.
+    if (!m.soloAutorizar) {
+      S.bloqueado = false;
+      try { await S.local.guardarAjustes({ bloqueado: false }); } catch (e) {}
+    }
     const despues = m.despues;
     cerrarModal(); renderEncabezado();
     if (despues) despues(); else aviso('Desbloqueado.');
@@ -556,11 +644,69 @@ function renderModal() {
   const m = S.modal;
   if (!m) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
+  if (m.tipo === 'salir') {
+    const g = grupo();
+    const a = g && activos(g).find(x => x.id === m.aid);
+    if (!a) { S.modal = null; el.hidden = true; el.innerHTML = ''; return; }
+    const md = maxDia(g), lm = limiteMinDe(g);
+    const hoy = salidasHoyDe(a.id);
+    const quedan = quedanHoy(g, a);
+    const cajas = a.permiso ? '' : `<div class="zoom-cajas" role="img" aria-label="${Math.min(quedan, md)} de ${md} salidas disponibles">${Array.from({ length: md }, (_, k) => {
+      const x = hoy.normales[k];
+      return x ? `<span class="zoom-caja usada">Usada<br>${fHora(x.inicio)}</span>` : `<span class="zoom-caja">${ICON.check}</span>`;
+    }).join('')}</div>`;
+    let pregunta, pie;
+    if (a.permiso) {
+      pregunta = '<p class="zoom-q">Tienes permiso especial: puedes salir cuando lo necesites.</p>';
+    } else if (quedan > 0) {
+      pregunta = `<p class="zoom-q">Hoy te ${quedan === 1 ? 'queda' : 'quedan'} <b>${quedan}</b> ${quedan === 1 ? 'salida' : 'salidas'}</p>`;
+    } else {
+      pregunta = `<p class="zoom-q is-cero">Ya usaste tus ${md} salidas de hoy</p>`;
+    }
+    if (a.permiso || quedan > 0) {
+      pie = `<p class="muted">Tienes ${lm} minutos. Al regresar, toca tu nombre otra vez.</p>
+        <div class="zoom-acts"><button class="btn ghost" type="button" data-act="modal-cerrar">No, regresar</button><button class="btn primary" type="button" data-act="salir-ok" data-id="${esc(a.id)}">${ICON.reloj}Salir al baño</button></div>`;
+    } else if (m.autorizar) {
+      pie = `<label class="field" for="motivoExtra">Motivo de la salida extra (opcional)
+          <input id="motivoExtra" maxlength="80" placeholder="Ej. indicación médica" autocomplete="off">
+        </label>
+        ${S.pinActivo ? '' : '<p class="muted">Este equipo no tiene PIN: cualquiera puede autorizar. Crea uno en Ajustes → PIN del maestro.</p>'}
+        <div class="zoom-acts"><button class="btn ghost" type="button" data-act="modal-cerrar">Cancelar</button><button class="btn primary" type="button" data-act="salir-extra-ok" data-id="${esc(a.id)}">Dar 1 salida extra</button></div>`;
+    } else {
+      pie = `<p class="muted">Pide a tu maestro que autorice una salida extra.</p>
+        <div class="zoom-acts"><button class="btn ghost" type="button" data-act="modal-cerrar">Regresar</button><button class="btn primary" type="button" data-act="salir-autorizar" data-id="${esc(a.id)}">${ICON.candado}Autorizar (maestro)</button></div>`;
+    }
+    el.innerHTML = `<div class="modal zoom" role="dialog" aria-modal="true" aria-labelledby="mTitulo">
+      ${avatarHtml(a, 'zoom-av' + (quedan <= 0 && !m.autorizar ? ' is-cero' : ''))}
+      <h2 id="mTitulo">${esc(a.nombre)}</h2>
+      ${pregunta}
+      ${hoy.extras ? `<p class="muted">Hoy ya tuvo ${plural(hoy.extras, 'salida extra autorizada', 'salidas extra autorizadas')}.</p>` : ''}
+      ${cajas}
+      ${pie}
+    </div>`;
+    if (!m.autorizar) { const b = $('[data-act="salir-ok"], [data-act="salir-autorizar"]', el); if (b) b.focus(); }
+    return;
+  }
+  if (m.tipo === 'emoji') {
+    const d = S.borrador;
+    const a = d && d.alumnos.find(x => x.id === m.aid);
+    if (!a) { S.modal = null; el.hidden = true; el.innerHTML = ''; return; }
+    const actual = emojiDe(a);
+    const cat = EMOJIS[m.cat] ? m.cat : 'Animales';
+    el.innerHTML = `<div class="modal emoji-sel" role="dialog" aria-modal="true" aria-labelledby="mTitulo">
+      <div class="emoji-head"><span class="zoom-av sm" style="background:${fondoDe(a)}" aria-hidden="true">${actual}</span>
+        <div><h2 id="mTitulo">Emoji de ${esc(a.nombre || 'alumno')}</h2><p class="muted">Toca uno para elegirlo.</p></div></div>
+      <div class="emoji-cats" role="group" aria-label="Categorías">${Object.keys(EMOJIS).map(c => `<button type="button" data-act="emoji-cat" data-v="${c}" aria-pressed="${c === cat}">${c}</button>`).join('')}</div>
+      <div class="emoji-grid">${EMOJIS[cat].map(e => `<button type="button" data-act="emoji-elegir" data-v="${e}" aria-label="Elegir ${e}" aria-pressed="${e === actual}">${e}</button>`).join('')}</div>
+      <div class="form-actions"><button class="btn ghost" type="button" data-act="modal-cerrar">Cerrar</button></div>
+    </div>`;
+    return;
+  }
   if (m.tipo === 'pin') {
     el.innerHTML = `<div class="modal pin" role="dialog" aria-modal="true" aria-labelledby="mTitulo">
       <div class="modal-ic">${ICON.candado}</div>
       <h2 id="mTitulo">${m.recuperar ? 'Código de recuperación' : 'PIN del maestro'}</h2>
-      <p class="muted">${m.recuperar ? 'Escribe el código que anotaste al crear el PIN. El PIN se quitará y podrás crear uno nuevo.' : 'Escribe el PIN para salir de la Lista.'}</p>
+      <p class="muted">${m.recuperar ? 'Escribe el código que anotaste al crear el PIN. El PIN se quitará y podrás crear uno nuevo.' : m.soloAutorizar ? 'Escribe el PIN para autorizar una salida extra.' : 'Escribe el PIN para salir de la Lista.'}</p>
       <input id="pinValor" class="pin-input" type="password" inputmode="${m.recuperar ? 'text' : 'numeric'}" autocomplete="off" maxlength="${m.recuperar ? 12 : 6}" aria-label="${m.recuperar ? 'Código de recuperación' : 'PIN'}">
       ${m.recuperar ? '' : `<div class="pin-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-act="pin-tecla" data-k="${n}">${n}</button>`).join('')}<button type="button" data-act="pin-borrar" aria-label="Borrar">${ICON.x}</button><button type="button" data-act="pin-tecla" data-k="0">0</button><button type="button" class="ok" data-act="pin-ok" aria-label="Aceptar">${ICON.check}</button></div>`}
       ${m.error ? `<p class="form-error" role="alert">${esc(m.error)}</p>` : ''}
@@ -696,8 +842,22 @@ function renderLista() {
   else strip.innerHTML = `<span class="strip-label"><b>${fuera.length}</b>fuera</span><div class="strip-chips">${fuera.map(o => {
     const nv = nivel(ahora - o.x.inicio, lim);
     return `<button type="button" class="chip-out${nv !== 'out' ? ' is-' + nv : ''}" data-act="alternar" data-id="${esc(o.a.id)}" data-desde-ficha="${o.x.inicio}" data-nivel="${nv}" aria-label="${esc(o.a.nombre)}, fuera desde ${conPunto(fHora(o.x.inicio))} Toca para registrar su regreso.">
-      ${fotoHtml(o.a.id, 'chip-foto') || '<span class="pulse" aria-hidden="true"></span>'}${esc(nombreCorto(o.a.nombre))}<span class="mono" data-desde="${o.x.inicio}">${fReloj(ahora - o.x.inicio)}</span></button>`;
+      ${avatarHtml(o.a, 'chip-av')}${esc(nombreCorto(o.a.nombre))}<span class="mono" data-desde="${o.x.inicio}">${fReloj(ahora - o.x.inicio)}</span></button>`;
   }).join('')}</div>`;
+
+  // Alerta roja: alumnos que pasaron el tiempo máximo
+  const alTiempo = $('#alertaTiempo');
+  const pasados = fuera.filter(o => nivel(ahora - o.x.inicio, lim) === 'crit');
+  if (alTiempo) {
+    alTiempo.hidden = !pasados.length;
+    const silenciado = ahora < S.silencio;
+    alTiempo.innerHTML = !pasados.length ? '' : `<div class="al-tiempo" role="alert">
+      <span class="al-t-ic">${ICON.campana}</span>
+      <div class="al-t-txt"><b>¡Cuidado! ${pasados.length === 1 ? `${esc(nombreCorto(pasados[0].a.nombre))} lleva` : `${pasados.length} alumnos llevan`} más de ${limiteMinDe(g)} min fuera</b>
+        <span>${silenciado ? 'Sonido en pausa por 1 minuto.' : 'Suena un aviso cada 30 segundos hasta que regrese.'} Al regresar, toca su nombre.</span></div>
+      ${silenciado ? '' : '<button class="btn" type="button" data-act="silenciar">Silenciar 1 min</button>'}
+    </div>`;
+  }
 
   // Fichas
   const q = norm(S.q.trim());
@@ -709,15 +869,15 @@ function renderLista() {
     return;
   }
   const ro = !S.puedeEscribir;
+  const md = maxDia(g);
   roster.innerHTML = lista.map(({ a, n }) => {
     const x = abiertas.get(a.id);
     const c = conteo.get(a.id);
-    const foto = fotoHtml(a.id, 'tile-foto');
     const enlace = conVinculo.has(a.id) ? `<span class="tile-link" title="Alumno vinculado">${ICON.cadena}</span>` : '';
-    const ident = `<span class="tile-id">${foto}<span class="tile-num${foto ? ' sm' : ''}">${num2(n)}</span>${enlace}</span>`;
+    const ident = `<span class="tile-id">${avatarHtml(a, 'tile-av')}<span class="tile-num sm">${num2(n)}</span>${enlace}</span>`;
     if (x) {
       const nv = nivel(ahora - x.inicio, lim);
-      const est = nv === 'crit' ? 'Tiempo prolongado' : nv === 'warn' ? 'Pasó el tiempo sugerido' : `Salió ${fHora(x.inicio)}`;
+      const est = nv === 'crit' ? `¡Más de ${limiteMinDe(g)} min!` : nv === 'warn' ? 'Ya casi se acaba el tiempo' : `Salió ${fHora(x.inicio)}`;
       return `<button type="button" class="tile is-on is-${nv}" data-act="alternar" data-id="${esc(a.id)}" data-desde-ficha="${x.inicio}" data-nivel="${nv}" aria-pressed="true"${ro ? ' aria-disabled="true"' : ''}
         aria-label="${num2(n)}, ${esc(a.nombre)}. Fuera desde ${conPunto(fHora(x.inicio))} Toca para registrar su regreso.">
         <span class="tile-top">${ident}<span class="pass-tag"><span class="pulse" aria-hidden="true"></span>Pase</span></span>
@@ -727,12 +887,15 @@ function renderLista() {
         <span class="tile-status">${est}</span>
       </button>`;
     }
-    const meta = c && c.ms ? `${c.ms < 60000 ? 'Menos de 1 min' : fMin(c.ms)} fuera hoy` : '';
-    return `<button type="button" class="tile" data-act="alternar" data-id="${esc(a.id)}" aria-pressed="false"${ro ? ' aria-disabled="true"' : ''}
-      aria-label="${num2(n)}, ${esc(a.nombre)}. En el salón${c ? ', ' + plural(c.n, 'salida', 'salidas') + ' hoy' : ''}. Toca para registrar su salida.">
-      <span class="tile-top">${ident}${c ? `<span class="tile-count">${plural(c.n, 'salida', 'salidas')}</span>` : ''}</span>
+    const quedan = quedanHoy(g, a);
+    const agotado = quedan <= 0;
+    const meta = a.permiso ? 'Permiso especial' : agotado ? 'Pide permiso' : `${quedan === 1 ? 'Te queda 1' : 'Te quedan ' + quedan}`;
+    const puntos = a.permiso ? '' : `<span class="dots" aria-hidden="true">${Array.from({ length: md }, (_, k) => `<i${k < quedan ? '' : ' class="off"'}></i>`).join('')}</span>`;
+    return `<button type="button" class="tile${agotado ? ' is-agotado' : ''}" data-act="alternar" data-id="${esc(a.id)}" aria-pressed="false"${ro ? ' aria-disabled="true"' : ''}
+      aria-label="${num2(n)}, ${esc(a.nombre)}. En el salón. ${a.permiso ? 'Permiso especial' : agotado ? 'Ya usó sus salidas de hoy' : `Le ${quedan === 1 ? 'queda 1 salida' : 'quedan ' + quedan + ' salidas'} hoy`}. Toca para salir.">
+      <span class="tile-top">${ident}${c && c.ms ? `<span class="tile-count">${c.ms < 60000 ? '<1 min' : fMin(c.ms)} hoy</span>` : ''}</span>
       <span class="tile-name">${esc(a.nombre)}</span>
-      <span class="tile-foot"><span class="tile-meta">${meta}</span><span class="tile-go" aria-hidden="true">${ICON.salir}</span></span>
+      <span class="tile-foot"><span class="tile-left">${puntos}<span class="tile-meta">${meta}</span></span><span class="tile-go" aria-hidden="true">${ICON.salir}</span></span>
     </button>`;
   }).join('');
 }
@@ -758,8 +921,7 @@ function etiquetasSalida(x, lim, esHoy) {
     return esHoy ? '<span class="tag out">Fuera ahora</span>' : `<span class="tag neutral">${ICON.pregunta}Sin regreso registrado</span>`;
   }
   const d = x.fin - x.inicio;
-  if (d > 2 * lim) return `<span class="tag crit">${ICON.reloj}Más del doble del tiempo sugerido</span>`;
-  if (d > lim) return `<span class="tag warn">${ICON.reloj}Pasó el tiempo sugerido</span>`;
+  if (d > lim) return `<span class="tag crit">${ICON.reloj}Más de ${Math.round(lim / 60000)} min</span>`;
   return '';
 }
 
@@ -802,15 +964,27 @@ function renderHoy() {
     const a = porId.get(x.alumnoId);
     const n = numero.get(x.alumnoId);
     const confirmar = S.borrarSalida === x.id;
+    const editando = S.editarSalida === x.id;
+    const corregir = `<button class="link-btn" type="button" data-act="fin-editar" data-id="${esc(x.id)}">${x.fin ? 'Editar regreso' : 'Corregir regreso'}</button>`;
     const acciones = !S.puedeEscribir ? '' : confirmar
       ? `<span class="confirm">¿Borrar este registro? <button class="btn danger solid" type="button" data-act="borrar-salida-si" data-id="${esc(x.id)}">Borrar</button><button class="btn" type="button" data-act="borrar-salida-no">No</button></span>`
-      : `<button class="link-btn" type="button" data-act="borrar-salida" data-id="${esc(x.id)}">Borrar</button>`;
+      : `${editando ? '' : corregir}<button class="link-btn" type="button" data-act="borrar-salida" data-id="${esc(x.id)}">Borrar</button>`;
+    const sugerido = x.fin || Math.min(x.inicio + lim, esHoy ? Date.now() : Infinity);
+    const edicion = !editando || !S.puedeEscribir ? '' : `<div class="log-edit">
+      <label for="finEdit">Regresó a las<input id="finEdit" type="time" value="${esc(S.finValor || hhmm(sugerido))}"></label>
+      <button class="btn" type="button" data-act="fin-max" data-id="${esc(x.id)}">Usar ${Math.round(lim / 60000)} min</button>
+      <button class="btn primary" type="button" data-act="fin-guardar" data-id="${esc(x.id)}">Guardar</button>
+      <button class="btn ghost" type="button" data-act="fin-cancelar">Cancelar</button>
+      ${S.errorEdicion ? `<p class="form-error" role="alert">${esc(S.errorEdicion)}</p>` : ''}
+    </div>`;
+    const marcas = (x.extra ? `<span class="tag info">${ICON.candado}Extra${x.motivo ? ': ' + esc(x.motivo) : ''}</span>` : '') + (x.corregido ? '<span class="tag neutral">Regreso corregido</span>' : '');
     return `<div class="log-row">
       <span class="log-time">${fHora(x.inicio)}</span>
       <span class="log-name">${n ? `<span class="n">${num2(n)}</span>` : ''}${esc(a.nombre)}</span>
       <span class="log-dur">${x.fin ? fMs(x.fin - x.inicio) : esHoy ? `<span data-desde="${x.inicio}">${fReloj(Date.now() - x.inicio)}</span>` : '–'}</span>
-      <span class="log-back">${x.fin ? `Regresó ${fHora(x.fin)}` : ''} ${etiquetasSalida(x, lim, esHoy)}</span>
+      <span class="log-back">${x.fin ? `Regresó ${fHora(x.fin)}` : ''} ${etiquetasSalida(x, lim, esHoy)}${marcas}</span>
       <span class="log-act">${acciones}</span>
+      ${edicion}
     </div>`;
   }).join('')}</div>`;
 
@@ -833,9 +1007,27 @@ function renderHoy() {
 
   body.innerHTML = `${kpis}
     <div class="two-col" style="margin-top:16px">
-      <div class="panel"><div class="panel-head"><h3>Registro del día</h3><span class="muted" style="font-size:.88rem">Tiempo sugerido: ${clamp(g.limiteMin, 1, 60, 5)} min</span></div>${log}</div>
+      <div class="panel"><div class="panel-head"><h3>Registro del día</h3><span class="muted" style="font-size:.88rem">Tiempo máximo: ${limiteMinDe(g)} min · ${maxDia(g)} salidas al día</span></div>${log}</div>
       <div class="panel"><div class="panel-head"><h3>Por alumno</h3></div>${resumen}</div>
     </div>`;
+}
+
+// El maestro corrige la hora de regreso cuando al alumno se le olvidó tocar su nombre.
+function guardarRegreso(id, fin) {
+  const g = grupo();
+  const fecha = S.ver, esHoy = fecha === S.hoy;
+  const x = salidasDe(esHoy ? S.dia : S.verDoc, fecha).find(y => y.id === id);
+  if (!g || !x) { S.editarSalida = null; renderHoy(); return; }
+  if (!Number.isFinite(fin)) { S.errorEdicion = 'Escribe la hora de regreso.'; renderHoy(); return; }
+  if (fin < Math.floor(x.inicio / 60000) * 60000) { S.errorEdicion = `La hora de regreso debe ser después de la salida (${fHora(x.inicio)}).`; renderHoy(); return; }
+  if (esHoy && fin > Date.now() + 60000) { S.errorEdicion = 'La hora de regreso no puede ser más tarde que ahora.'; renderHoy(); return; }
+  fin = Math.max(fin, x.inicio + 1000);
+  S.editarSalida = null; S.errorEdicion = ''; S.sem = null;
+  delete S.sonados[id];
+  escribir(fecha, id, { fin, corregido: true }).then(() => { if (!esHoy) { S.verClave = ''; renderHoy(); } });
+  marcarActivo(id, null);
+  aviso(`Regreso corregido: ${fHora(fin)} · ${fDur(fin - x.inicio)} fuera.`);
+  if (esHoy) renderHoy();
 }
 
 /* ================= Análisis y reporte semanal ================= */
@@ -924,7 +1116,7 @@ function analizar(g, dias, fechas, coinc) {
   const act = activos(g);
   (g.alumnos || []).forEach(a => {
     const i = act.indexOf(a);
-    filas.set(a.id, { a, n: i >= 0 ? i + 1 : null, porDia: fechas.map(() => 0), salidas: 0, totalMs: 0, cerradas: 0, maxMs: 0, sinRegreso: 0, excedidas: 0, coinc: 0, lista: [] });
+    filas.set(a.id, { a, n: i >= 0 ? i + 1 : null, porDia: fechas.map(() => 0), salidas: 0, totalMs: 0, cerradas: 0, maxMs: 0, sinRegreso: 0, excedidas: 0, extras: 0, corregidas: 0, coinc: 0, lista: [] });
   });
   const porDia = fechas.map(f => ({ fecha: f, salidas: 0, totalMs: 0 }));
   fechas.forEach((f, di) => {
@@ -932,6 +1124,8 @@ function analizar(g, dias, fechas, coinc) {
       const r = filas.get(x.alumnoId);
       if (!r) return;
       r.porDia[di]++; r.salidas++; r.lista.push(x);
+      if (x.extra) r.extras++;
+      if (x.corregido) r.corregidas++;
       porDia[di].salidas++;
       if (x.fin) {
         const d = x.fin - x.inicio;
@@ -949,13 +1143,13 @@ function analizar(g, dias, fechas, coinc) {
     r.alertas = [];
     const diaPico = r.porDia.reduce((b, v, i) => (v > r.porDia[b] ? i : b), 0);
     const frecuente = r.porDia.some(v => v > md);
-    const prolongado = r.maxMs > 2 * lim || (r.cerradas >= 2 && r.promMs > lim);
-    if (r.a.permiso && (frecuente || prolongado)) r.alertas.push({ t: 'info', txt: 'Permiso especial', icon: ICON.escudo });
-    else if (r.a.permiso) r.alertas.push({ t: 'info', txt: 'Permiso especial', icon: ICON.escudo, suave: true });
-    else {
-      if (frecuente) r.alertas.push({ t: 'warn', txt: `Frecuente: ${r.porDia[diaPico]} el ${DIAS[diaSem(fechas[diaPico])]}`, icon: ICON.alerta, cuenta: true });
-      if (prolongado) r.alertas.push({ t: 'crit', txt: `Prolongado: máx. ${fMs(r.maxMs)}`, icon: ICON.reloj, cuenta: true });
-    }
+    const limMin = Math.round(lim / 60000);
+    if (r.a.permiso) r.alertas.push({ t: 'info', txt: 'Permiso especial', icon: ICON.escudo, suave: !(frecuente || r.excedidas) });
+    else if (frecuente) r.alertas.push({ t: 'warn', txt: `Frecuente: ${r.porDia[diaPico]} el ${DIAS[diaSem(fechas[diaPico])]}`, icon: ICON.alerta, cuenta: true });
+    // Cada salida de más del tiempo máximo queda marcada en el reporte.
+    if (r.excedidas) r.alertas.push({ t: 'crit', txt: `${r.excedidas === 1 ? '1 salida' : r.excedidas + ' salidas'} de más de ${limMin} min`, icon: ICON.reloj, cuenta: !r.a.permiso });
+    if (r.extras) r.alertas.push({ t: 'info', txt: `${r.extras === 1 ? '1 salida extra autorizada' : r.extras + ' salidas extra autorizadas'}`, icon: ICON.candado });
+    if (r.corregidas) r.alertas.push({ t: 'neutral', txt: `${r.corregidas === 1 ? '1 regreso corregido' : r.corregidas + ' regresos corregidos'}`, icon: ICON.pregunta });
     if (r.coinc) r.alertas.push({ t: 'crit', txt: `${plural(r.coinc, 'coincidencia', 'coincidencias')} con vinculado`, icon: ICON.cadena, cuenta: true });
     if (r.sinRegreso) r.alertas.push({ t: 'neutral', txt: `${r.sinRegreso} sin regreso`, icon: ICON.pregunta, cuenta: !r.a.permiso });
     r.conAlerta = r.alertas.some(x => x.cuenta);
@@ -1074,7 +1268,7 @@ function renderSemana() {
       detalle = `<div class="wk-detail" id="det-${esc(r.a.id)}">${r.lista.length ? fechas.map(f => {
         const xs = r.lista.filter(x => x.fecha === f);
         if (!xs.length) return '';
-        return `<div class="det-day"><h4>${esc(fLargo(f))}</h4>${xs.map(x => `<div class="det-item"><span>${fHora(x.inicio)} → ${x.fin ? fHora(x.fin) : '¿?'}</span><b>${x.fin ? fMs(x.fin - x.inicio) : (f === S.hoy ? 'fuera ahora' : 'sin regreso')}</b>${x.fin && x.fin - x.inicio > lim ? `<span class="tag ${x.fin - x.inicio > 2 * lim ? 'crit' : 'warn'}">${ICON.reloj}${x.fin - x.inicio > 2 * lim ? 'Más del doble del sugerido' : 'Pasó el tiempo sugerido'}</span>` : ''}</div>`).join('')}</div>`;
+        return `<div class="det-day"><h4>${esc(fLargo(f))}</h4>${xs.map(x => `<div class="det-item"><span>${fHora(x.inicio)} → ${x.fin ? fHora(x.fin) : '¿?'}</span><b>${x.fin ? fMs(x.fin - x.inicio) : (f === S.hoy ? 'fuera ahora' : 'sin regreso')}</b>${x.fin && x.fin - x.inicio > lim ? `<span class="tag crit">${ICON.reloj}Más de ${limiteMinDe(g)} min</span>` : ''}${x.extra ? `<span class="tag info">${ICON.candado}Extra autorizada${x.motivo ? ': ' + esc(x.motivo) : ''}</span>` : ''}${x.corregido ? '<span class="tag neutral">Regreso corregido</span>' : ''}</div>`).join('')}</div>`;
       }).join('') : '<p class="panel-empty">Sin salidas esta semana.</p>'}</div>`;
     }
     return `<div class="wk-row">
@@ -1138,7 +1332,7 @@ function renderSemana() {
       </div>
       <div class="wk">${head}${tabla || '<p class="panel-empty">Este grupo no tiene alumnos.</p>'}</div>
       ${leyenda}
-      <p class="note">Tiempo sugerido por salida: ${clamp(g.limiteMin, 1, 60, 5)} min. Las alertas son solo una guía para dar seguimiento. Ir al sanitario es un derecho y una salida frecuente o larga puede tener una causa de salud: antes de tomar cualquier medida, platica con el alumno y, si hace falta, con su familia o con orientación. En <b>Ajustes</b> puedes marcar «Permiso especial» para quien tenga indicación médica.</p>
+      <p class="note">Tiempo máximo por salida: ${limiteMinDe(g)} min; ${maxDia(g)} salidas al día (las extra las autoriza el maestro). Las alertas son solo una guía para dar seguimiento. Ir al sanitario es un derecho y una salida frecuente o larga puede tener una causa de salud: antes de tomar cualquier medida, platica con el alumno y, si hace falta, con su familia o con orientación. En <b>Ajustes</b> puedes marcar «Permiso especial» para quien tenga indicación médica.</p>
       <div id="copiaFallback"></div>
     </div>
     ${coincHtml}
@@ -1388,7 +1582,7 @@ async function generarPdf(gid, lunes) {
 
     if (y > H - 60) { doc.addPage(); y = M; }
     doc.setFont('helvetica', 'italic'); doc.setFontSize(7.8); doc.setTextColor(...GRIS);
-    const nota = doc.splitTextToSize(t(`Tiempo sugerido por salida: ${clamp(g.limiteMin, 1, 60, 5)} min. Alerta con más de ${md} salidas en un día. Las alertas son una guía para dar seguimiento: ir al sanitario es un derecho y una salida frecuente o larga puede tener una causa de salud. Antes de tomar cualquier medida, conviene platicar con el alumno y, si hace falta, con su familia o con orientación.`), W - 2 * M);
+    const nota = doc.splitTextToSize(t(`Tiempo máximo por salida: ${limiteMinDe(g)} min. Salidas por día: ${md}; las extra las autoriza el maestro. Las alertas son una guía para dar seguimiento: ir al sanitario es un derecho y una salida frecuente o larga puede tener una causa de salud. Antes de tomar cualquier medida, conviene platicar con el alumno y, si hace falta, con su familia o con orientación.`), W - 2 * M);
     doc.text(nota, M, y);
     y += nota.length * 3.6;
 
@@ -1553,7 +1747,7 @@ function renderGruposLista() {
   else ul.innerHTML = S.grupos.map(g => {
     const actual = g.id === S.gid;
     return `<li class="group-item${actual ? ' is-current' : ''}">
-      <div><h4>${esc(g.nombre || 'Grupo sin nombre')}</h4><p>${plural(activos(g).length, 'alumno', 'alumnos')} · ${clamp(g.limiteMin, 1, 60, 5)} min sugeridos · alerta con más de ${maxDia(g)} salidas al día</p></div>
+      <div><h4>${esc(g.nombre || 'Grupo sin nombre')}</h4><p>${plural(activos(g).length, 'alumno', 'alumnos')} · ${limiteMinDe(g)} min máximo · ${maxDia(g)} salidas al día</p></div>
       <div class="acts">${actual ? '<span class="tag info">En uso</span>' : `<button class="btn" type="button" data-act="usar-grupo" data-id="${esc(g.id)}">Usar</button>`}
       ${S.puedeEscribir ? `<button class="btn" type="button" data-act="editar-grupo" data-id="${esc(g.id)}">Editar</button>` : ''}</div>
     </li>`;
@@ -1782,8 +1976,8 @@ async function revisarSinInternet() {
 function abrirEditor(id) {
   const g = id ? (S.grupos || []).find(x => x.id === id) : null;
   S.borrador = g
-    ? { id: g.id, nuevo: false, nombre: g.nombre || '', limiteMin: clamp(g.limiteMin, 1, 60, 5), maxDia: maxDia(g), creado: g.creado || Date.now(), creadoPor: g.creadoPor || '', alumnos: (g.alumnos || []).map(a => ({ id: a.id, nombre: a.nombre, permiso: !!a.permiso, baja: !!a.baja })) }
-    : { id: rid('g'), nuevo: true, nombre: '', limiteMin: 5, maxDia: 2, creado: Date.now(), creadoPor: '', alumnos: [] };
+    ? { id: g.id, nuevo: false, nombre: g.nombre || '', limiteMin: limiteMinDe(g), maxDia: maxDia(g), creado: g.creado || Date.now(), creadoPor: g.creadoPor || '', alumnos: (g.alumnos || []).map(a => ({ id: a.id, nombre: a.nombre, emoji: emojiDe(a), permiso: !!a.permiso, baja: !!a.baja })) }
+    : { id: rid('g'), nuevo: true, nombre: '', limiteMin: 3, maxDia: 3, creado: Date.now(), creadoPor: '', alumnos: [] };
   S.confirmarBorrarGrupo = false; S.errorForm = '';
   if (S.vista !== 'grupos') irA('grupos'); else renderAjustes();
   setTimeout(() => { const f = $('#fNombre'); if (f && !f.value) f.focus(); const ed = $('#editor'); if (ed && window.innerWidth < 900) ed.scrollIntoView({ block: 'start' }); }, 30);
@@ -1798,14 +1992,15 @@ function filasEditor() {
     const f = S.fotos[a.id];
     return `<li class="ed-row${conFotos ? '' : ' sin-foto'}">
       <span class="n">${i + 1}</span>
-      ${conFotos ? `<span class="ed-foto-box"><button type="button" class="ed-foto" data-act="ed-foto" data-id="${esc(a.id)}" aria-label="${f ? 'Cambiar' : 'Tomar o elegir'} foto de ${esc(a.nombre)}">${f ? `<img src="${f}" alt="">` : ICON.camara}</button>${f ? `<button type="button" class="ed-foto-x" data-act="ed-foto-quitar" data-id="${esc(a.id)}" aria-label="Quitar foto">${ICON.x}</button>` : ''}</span>` : ''}
+      <span class="ed-av"><button type="button" class="ed-emoji" data-act="ed-emoji" data-id="${esc(a.id)}" style="background:${fondoDe(a)}" aria-label="Elegir emoji de ${esc(a.nombre)}">${emojiDe(a)}</button>
+      ${conFotos ? `<span class="ed-foto-box"><button type="button" class="ed-foto" data-act="ed-foto" data-id="${esc(a.id)}" aria-label="${f ? 'Cambiar' : 'Tomar o elegir'} foto de ${esc(a.nombre)}">${f ? `<img src="${f}" alt="">` : ICON.camara}</button>${f ? `<button type="button" class="ed-foto-x" data-act="ed-foto-quitar" data-id="${esc(a.id)}" aria-label="Quitar foto">${ICON.x}</button>` : ''}</span>` : ''}</span>
       <input type="text" id="al-${esc(a.id)}" data-ed="nombre" data-id="${esc(a.id)}" value="${esc(a.nombre)}" aria-label="Nombre del alumno ${i + 1}">
       <label class="perm"><input type="checkbox" id="pe-${esc(a.id)}" data-ed="permiso" data-id="${esc(a.id)}"${a.permiso ? ' checked' : ''}>Permiso especial</label>
       <button class="link-btn danger" type="button" data-act="ed-quitar" data-id="${esc(a.id)}">Quitar</button>
     </li>`;
   }).join('') + bajas.map(a => `<li class="ed-row is-baja${conFotos ? '' : ' sin-foto'}">
       <span class="n">–</span>
-      ${conFotos ? '<span class="ed-foto-box"></span>' : ''}
+      <span class="ed-av"></span>
       <input type="text" id="al-${esc(a.id)}" value="${esc(a.nombre)}" readonly aria-label="Alumno dado de baja">
       <span class="perm">Dado de baja</span>
       <button class="link-btn" type="button" data-act="ed-reactivar" data-id="${esc(a.id)}">Reactivar</button>
@@ -1831,18 +2026,18 @@ function renderEditor() {
       <input id="fNombre" data-ed="g-nombre" value="${esc(d.nombre)}" placeholder="Ej. 2° A – Matemáticas" maxlength="80" autocomplete="off">
     </label>
     <div class="row2">
-      <label class="field" for="fLimite">Tiempo sugerido por salida (minutos)
+      <label class="field" for="fLimite">Tiempo máximo por salida (minutos)
         <input id="fLimite" data-ed="g-limite" type="number" inputmode="numeric" min="1" max="60" value="${d.limiteMin}">
-        <small>La ficha se pone naranja al pasarlo y roja al doble.</small>
+        <small>30 s antes la ficha se pone naranja; al pasarlo, roja, con alerta y sonido.</small>
       </label>
-      <label class="field" for="fMaxDia">Salidas al día antes de alertar
+      <label class="field" for="fMaxDia">Salidas al día por alumno
         <input id="fMaxDia" data-ed="g-maxdia" type="number" inputmode="numeric" min="1" max="10" value="${d.maxDia}">
-        <small>Con más salidas que esto en un día aparece una alerta.</small>
+        <small>Al acabarlas, el maestro autoriza una salida extra con su PIN.</small>
       </label>
     </div>
     <fieldset>
       <legend>Lista de asistencia (${d.alumnos.filter(a => !a.baja).length})</legend>
-      ${S.escuela.fotos !== false ? '<p class="muted" style="margin:0">Toca el ícono de cámara de cada alumno para tomarle una foto o elegirla de la galería.</p>' : ''}
+      ${S.escuela.fotos !== false ? '<p class="muted" style="margin:0">Toca el emoji de cada alumno para cambiarlo, o la cámara para ponerle una foto.</p>' : ''}
       <ol class="ed-list" id="edLista">${filasEditor()}</ol>
       <label class="field" for="fPegar">Agregar alumnos
         <textarea id="fPegar" rows="5" placeholder="Un nombre por renglón. Puedes copiar la columna de nombres desde Excel o desde tu lista oficial."></textarea>
@@ -1881,8 +2076,8 @@ async function guardarBorrador() {
   if (!nombre) { S.errorForm = 'Escribe el nombre del grupo.'; renderEditor(); $('#fNombre').focus(); return; }
   const pendiente = parsearLista(($('#fPegar') || {}).value || '');
   pendiente.forEach(n => d.alumnos.push({ id: rid('a'), nombre: n, permiso: false, baja: false }));
-  const alumnos = d.alumnos.map(a => ({ id: a.id, nombre: String(a.nombre).trim(), permiso: !!a.permiso, baja: !!a.baja })).filter(a => a.nombre);
-  const doc = { id: d.id, nombre, limiteMin: clamp(d.limiteMin, 1, 60, 5), maxDia: clamp(d.maxDia, 1, 10, 2), alumnos, creado: d.creado, actualizado: Date.now() };
+  const alumnos = d.alumnos.map(a => ({ id: a.id, nombre: String(a.nombre).trim(), emoji: emojiDe(a), permiso: !!a.permiso, baja: !!a.baja })).filter(a => a.nombre);
+  const doc = { id: d.id, nombre, limiteMin: clamp(d.limiteMin, 1, 60, 3), maxDia: clamp(d.maxDia, 1, 10, 3), reglas: 2, alumnos, creado: d.creado, actualizado: Date.now() };
   if (d.creadoPor) doc.creadoPor = d.creadoPor;
   try {
     await S.store.guardarGrupo(doc);
@@ -2037,6 +2232,9 @@ function tic() {
     return;
   }
   $$('[data-desde]').forEach(el => { el.textContent = fReloj(ahora - Number(el.dataset.desde)); });
+  // La ventana de salida se cierra sola si nadie la usa en 30 segundos.
+  if (S.modal && S.modal.tipo === 'salir' && !S.modal.autorizar && ahora - S.modal.t > 30000) cerrarModal();
+  revisarTiempos(ahora);
   const g = grupo();
   if (g && S.vista === 'lista') {
     const lim = limiteMs(g);
@@ -2055,7 +2253,7 @@ function enlazar() {
   document.addEventListener('keydown', e => {
     S.ultimoToque = Date.now();
     if (e.key === 'Enter' && e.target && e.target.id === 'pinValor') { e.preventDefault(); comprobarPin(); }
-    if (e.key === 'Escape' && S.modal && S.modal.tipo === 'pin') cerrarModal();
+    if (e.key === 'Escape' && S.modal && ['pin', 'salir', 'emoji'].includes(S.modal.tipo)) cerrarModal();
   }, true);
 
   document.addEventListener('click', e => {
@@ -2073,7 +2271,34 @@ function enlazar() {
       case 'nuevo-grupo': requiereDesbloqueo(() => abrirEditor(null)); break;
       case 'editar-grupo': requiereDesbloqueo(() => abrirEditor(id)); break;
       case 'usar-grupo': cambiarGrupo(id); break;
-      case 'borrar-salida': S.borrarSalida = id; renderHoy(); break;
+      case 'borrar-salida': S.borrarSalida = id; S.editarSalida = null; renderHoy(); break;
+      case 'fin-editar': S.editarSalida = id; S.errorEdicion = ''; S.finValor = ''; S.borrarSalida = null; renderHoy(); setTimeout(() => { const i = $('#finEdit'); if (i) i.focus(); }, 30); break;
+      case 'fin-cancelar': S.editarSalida = null; S.errorEdicion = ''; renderHoy(); break;
+      case 'fin-max': {
+        const x = salidasDe(S.ver === S.hoy ? S.dia : S.verDoc, S.ver).find(y => y.id === id);
+        if (x) guardarRegreso(id, x.inicio + limiteMs(grupo()));
+        break;
+      }
+      case 'fin-guardar': {
+        const v = val('#finEdit'), m = /^(\d{1,2}):(\d{2})/.exec(v);
+        const d = parseFecha(S.ver);
+        if (m) d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+        guardarRegreso(id, m ? d.getTime() : NaN);
+        break;
+      }
+      case 'salir-ok': iniciarSalida(id); break;
+      case 'salir-autorizar': pedirAutorizacion(id); break;
+      case 'salir-extra-ok': iniciarSalida(id, { motivo: val('#motivoExtra').slice(0, 80) }); break;
+      case 'modal-cerrar': cerrarModal(); break;
+      case 'silenciar': S.silencio = Date.now() + 60000; renderLista(); aviso('Sonido en pausa por 1 minuto.'); break;
+      case 'ed-emoji': if (S.borrador) { S.modal = { tipo: 'emoji', aid: id, cat: 'Animales' }; renderModal(); } break;
+      case 'emoji-cat': if (S.modal && S.modal.tipo === 'emoji') { S.modal.cat = b.dataset.v; renderModal(); } break;
+      case 'emoji-elegir': {
+        const m = S.modal; const a = m && S.borrador && S.borrador.alumnos.find(x => x.id === m.aid);
+        if (a) { a.emoji = b.dataset.v; refrescarListaEditor(); }
+        cerrarModal();
+        break;
+      }
       case 'borrar-salida-no': S.borrarSalida = null; renderHoy(); break;
       case 'borrar-salida-si': {
         S.borrarSalida = null;
@@ -2211,6 +2436,7 @@ function enlazar() {
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'buscar') { S.q = t.value; renderLista(); return; }
+    if (t.id === 'finEdit') { S.finValor = t.value; return; }
     if (t.dataset && t.dataset.esc) { campoEscuela(t); return; }
     if (t.dataset && t.dataset.vinc === 'nota') { S.vincForm.nota = t.value; return; }
     const k = t.dataset && t.dataset.ed;

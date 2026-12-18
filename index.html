@@ -453,9 +453,11 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
 .chip-foto{width:26px;height:26px;border-radius:50%;object-fit:cover;flex:none;margin-left:-6px}
 .c-foto{width:28px;height:28px;border-radius:8px;object-fit:cover;flex:none}
 
-/* ---------- Editor: foto de cada alumno ---------- */
-.ed-row{grid-template-columns:2rem 48px minmax(0,1fr) auto auto}
-.ed-row.sin-foto{grid-template-columns:2rem minmax(0,1fr) auto auto}
+/* ---------- Editor: emoji y foto de cada alumno ---------- */
+.ed-row,.ed-row.sin-foto{grid-template-columns:2rem auto minmax(0,1fr) auto auto}
+.ed-av{display:flex;gap:6px;align-items:center}
+.ed-emoji{width:44px;height:44px;border-radius:50%;border:2px solid transparent;display:grid;place-items:center;padding:0;font-size:24px;line-height:1}
+.ed-emoji:hover{border-color:var(--accent)}
 .ed-foto-box{position:relative;width:44px;height:44px}
 .ed-foto{width:44px;height:44px;border-radius:12px;border:1px dashed var(--line-strong);background:var(--surface-2);display:grid;place-items:center;padding:0;overflow:hidden}
 .ed-foto img{width:100%;height:100%;object-fit:cover}
@@ -463,10 +465,65 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
 .ed-foto-x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:2px solid var(--surface);background:var(--crit);display:grid;place-items:center;padding:0}
 .ed-foto-x svg{width:11px;height:11px;stroke:var(--crit-ink);stroke-width:3;fill:none;stroke-linecap:round}
 @media (max-width:520px){
-  .ed-row{grid-template-columns:1.6rem 44px minmax(0,1fr) auto;grid-template-areas:"n foto name del" ". . perm perm"}
-  .ed-row .ed-foto-box{grid-area:foto}
-  .ed-row.sin-foto{grid-template-columns:1.6rem minmax(0,1fr) auto;grid-template-areas:"n name del" ". perm perm"}
+  .ed-row,.ed-row.sin-foto{grid-template-columns:1.6rem auto minmax(0,1fr) auto;grid-template-areas:"n av name del" ". . perm perm"}
+  .ed-row .ed-av{grid-area:av}
 }
+
+/* ---------- Lista: emoji, salidas que quedan y alerta de tiempo ---------- */
+.tile-av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:30px;line-height:1;flex:none;object-fit:cover}
+.tile.is-on .tile-av{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 40%,transparent)}
+.tile-left{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dots{display:flex;gap:5px}
+.dots i{width:12px;height:12px;border-radius:50%;background:var(--accent)}
+.dots i.off{background:transparent;box-shadow:inset 0 0 0 2px var(--line-strong)}
+.tile-meta{font-weight:700}
+.tile.is-agotado{background:var(--surface-2);border-style:dashed;border-color:var(--line-strong)}
+.tile.is-agotado .tile-av{filter:grayscale(1);opacity:.6}
+.tile.is-agotado .tile-meta{color:var(--crit)}
+.tile.is-agotado .tile-go{background:var(--surface)}
+.chip-av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:17px;line-height:1;flex:none;object-fit:cover;margin-left:-6px}
+.al-tiempo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--crit);color:var(--crit-ink);border-radius:18px;padding:12px 16px;box-shadow:0 12px 26px -16px rgba(0,0,0,.6)}
+.al-t-ic{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;animation:latido 1.2s ease-in-out infinite}
+.al-t-ic svg{width:24px;height:24px;stroke:var(--crit);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.al-t-txt{display:flex;flex-direction:column;gap:2px;flex:1 1 260px;min-width:0}
+.al-t-txt b{font-family:var(--font-display);font-size:1.15rem;line-height:1.2}
+.al-t-txt span{font-size:.9rem}
+.al-tiempo .btn{background:transparent;color:var(--crit-ink);border-color:var(--crit-ink)}
+@media (prefers-reduced-motion: reduce){.al-t-ic{animation:none}}
+
+/* ---------- Ventana del emoji en grande y selector de emoji ---------- */
+@keyframes crece{from{transform:scale(.4);opacity:.3}to{transform:none;opacity:1}}
+.modal.zoom{max-width:560px;justify-items:center;text-align:center;gap:14px;padding:28px}
+.zoom-av{width:168px;height:168px;border-radius:50%;display:grid;place-items:center;font-size:100px;line-height:1;object-fit:cover;animation:crece .35s cubic-bezier(.2,1.3,.4,1)}
+.zoom-av.sm{width:72px;height:72px;font-size:42px;animation:none;flex:none}
+.zoom-av.is-cero{filter:grayscale(1);opacity:.6}
+.modal.zoom h2{font-size:1.9rem}
+.zoom-q{font-size:1.3rem;color:var(--ink-2)}
+.zoom-q b{color:var(--accent);font-size:1.7rem}
+.zoom-q.is-cero{color:var(--crit);font-weight:700}
+.zoom-cajas{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.zoom-caja{width:96px;height:64px;border-radius:14px;background:var(--accent-soft);box-shadow:inset 0 0 0 3px var(--accent);display:grid;place-items:center}
+.zoom-caja svg{width:30px;height:30px;stroke:var(--accent);fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.zoom-caja.usada{background:var(--surface-2);box-shadow:inset 0 0 0 2px var(--line-strong);font-size:.85rem;color:var(--muted);line-height:1.2}
+.zoom-acts{display:flex;gap:12px;width:100%;flex-wrap:wrap}
+.zoom-acts .btn{flex:1 1 140px;min-height:60px;font-size:1.1rem;justify-content:center}
+.zoom-acts .btn.primary{flex-grow:2}
+.modal.zoom .field{width:100%;text-align:left}
+.modal.emoji-sel{max-width:640px}
+.emoji-head{display:flex;align-items:center;gap:14px}
+.emoji-cats{display:flex;gap:6px;flex-wrap:wrap}
+.emoji-cats button{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:700;min-height:42px}
+.emoji-cats button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
+.emoji-grid button{height:60px;border-radius:14px;border:3px solid transparent;background:var(--surface-2);font-size:32px;line-height:1;padding:0}
+.emoji-grid button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+@media (prefers-reduced-motion: reduce){.zoom-av{animation:none}}
+
+/* ---------- Registro: corregir un regreso ---------- */
+.log-edit{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:12px;margin-top:6px;background:var(--surface-2);border-radius:12px}
+.log-edit label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--ink-2);font-weight:700}
+.log-edit input{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 10px;min-height:44px;font-size:1.05rem}
+.log-edit .form-error{flex-basis:100%;margin:0}
 
 /* ---------- Ventanas: PIN y reporte ---------- */
 .modal-fondo{position:fixed;inset:0;z-index:80;background:rgba(8,18,14,.55);display:grid;place-items:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));overflow:auto}
@@ -652,6 +709,7 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
     <section class="view" id="view-lista" aria-labelledby="t-lista">
       <h2 class="sr" id="t-lista">Lista de asistencia</h2>
       <div id="avisoSemana" hidden></div>
+      <div id="alertaTiempo" hidden></div>
       <div class="strip" id="strip" aria-live="polite"></div>
       <div class="tools" id="listaTools">
         <div class="search">
@@ -663,7 +721,7 @@ legend{font-weight:700;font-size:.95rem;padding:0;margin-bottom:6px}
           <button type="button" data-act="filtro" data-v="fuera" aria-pressed="false">Fuera del salón</button>
         </div>
       </div>
-      <p class="hint" id="listaHint"><span><i>1</i>Toca tu nombre al salir al sanitario.</span><span><i>2</i>Al regresar, tócalo otra vez para detener el tiempo.</span></p>
+      <p class="hint" id="listaHint"><span><i>1</i>Toca tu nombre: verás cuántas salidas te quedan hoy.</span><span><i>2</i>Al regresar, tócalo otra vez para detener el tiempo.</span></p>
       <div class="roster" id="roster"><p class="skeleton">Cargando la lista de asistencia…</p></div>
     </section>
 

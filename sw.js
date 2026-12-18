@@ -1,6 +1,6 @@
 // Service worker de Pase al Baño: guarda la app en el dispositivo para que abra sin internet.
 // Al publicar una versión nueva, cambia el número de VERSION para que los dispositivos la descarguen.
-const VERSION = 'pase-al-bano-v4';
+const VERSION = 'pase-al-bano-v5';
 const EXTERNOS = 'pase-al-bano-externos';
 const ARCHIVOS = [
   './',
